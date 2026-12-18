@@ -1,7 +1,5 @@
 -- Phase 1: first table. A market is one college (later: a cluster or city).
 
-create extension if not exists pgcrypto;
-
 -- Keeps updated_at current on every table that has it.
 create or replace function public.set_updated_at()
 returns trigger
