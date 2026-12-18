@@ -35,7 +35,7 @@ A delivery run is like a shared auto with a timetable: it leaves at the delivery
 `scheduled → open → (cutoff) → qualified | short`
 
 - `qualified → confirmed → out_for_delivery → completed`
-- `short → confirmed` (seller chose *deliver anyway*)
+- `short → confirmed` (seller chose _deliver anyway_)
 - `short → moved` (orders moved to the next run)
 - `short → cancelled`
 - `open → cancelled` (seller or admin cancels before cutoff; all orders follow R6.4)
@@ -68,19 +68,19 @@ A background job runs every minute and processes every `open` run whose cutoff h
 - R7.3 `qualified`: the seller gets the packing list and must tap **Confirm** before delivery. If not confirmed within 30 minutes ⚙️ (`seller_decision_minutes`), the admin is alerted.
 - R7.4 `short`: the seller chooses **Deliver anyway** or **Move to next run** within 30 minutes ⚙️.
   - If the seller does not decide in time, the default is **Move to next run** ⚙️.
-  - *Move*: each suborder whose student allowed rollover and whose rollover count is below the limit joins the seller's next open run; others are cancelled. Moved orders keep their original creation time.
+  - _Move_: each suborder whose student allowed rollover and whose rollover count is below the limit joins the seller's next open run; others are cancelled. Moved orders keep their original creation time.
   - If there is no next run within 2 days, those suborders are cancelled.
 - R7.5 Students are notified of every outcome.
 
 ## 8. Stock
 
 - R8.1 Each product uses one stock mode:
-  - **Tracked**: a quantity. Ordering reserves (decrements) it; cancellation returns it. At zero, the product shows *Out of stock* automatically.
-  - **Simple**: only *available / not available*.
+  - **Tracked**: a quantity. Ordering reserves (decrements) it; cancellation returns it. At zero, the product shows _Out of stock_ automatically.
+  - **Simple**: only _available / not available_.
 - R8.2 Stock can never go below zero (database constraint).
 - R8.3 Sellers change availability with a one-tap toggle, by scanning a barcode to open the product, or by searching.
 - R8.4 Barcodes are unique per seller. Scanning an unknown barcode offers to create a product with it.
-- R8.5 **Out of stock with open orders**: when a seller marks a product out of stock and open (pre-delivery) suborders contain it, the seller is warned with the count. On confirm, those items are marked *removed*, students are notified, run totals are recalculated, and any suborder left empty is cancelled.
+- R8.5 **Out of stock with open orders**: when a seller marks a product out of stock and open (pre-delivery) suborders contain it, the seller is warned with the count. On confirm, those items are marked _removed_, students are notified, run totals are recalculated, and any suborder left empty is cancelled.
 - R8.6 While packing, a seller can mark individual items in a suborder as unavailable with the same effect.
 
 ## 9. Delivery and collection

@@ -12,16 +12,16 @@ Phase 0: Planning. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Documents
 
-| File | What it covers |
-|---|---|
-| [`CLAUDE.md`](CLAUDE.md) | Working rules for Claude Code |
-| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Scope, roles, features for v1 |
-| [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) | Runs, cutoffs, cancellations, stock, no-shows |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, modules, folder structure, background jobs |
-| [`docs/DATABASE.md`](docs/DATABASE.md) | Tables, constraints, ER diagram |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases and "Done when" checks |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decisions made and still pending |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | What is finished |
+| File                                               | What it covers                                    |
+| -------------------------------------------------- | ------------------------------------------------- |
+| [`CLAUDE.md`](CLAUDE.md)                           | Working rules for Claude Code                     |
+| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)     | Scope, roles, features for v1                     |
+| [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) | Runs, cutoffs, cancellations, stock, no-shows     |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)     | Stack, modules, folder structure, background jobs |
+| [`docs/DATABASE.md`](docs/DATABASE.md)             | Tables, constraints, ER diagram                   |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md)               | Phases and "Done when" checks                     |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)           | Decisions made and still pending                  |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md)             | What is finished                                  |
 
 ## Tech stack
 
