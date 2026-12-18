@@ -1,4 +1,4 @@
-# CLAUDE.md — Working rules for Campus Cart
+# CLAUDE.md — Working rules for Kuncolim
 
 Read this file and `docs/BUSINESS_RULES.md` before every task.
 

@@ -1,4 +1,4 @@
-# Roadmap — Campus Cart v1
+# Roadmap — Kuncolim v1
 
 Each phase is built on its own branch, merged into `main` by pull request, and approved by the owner before the next starts.
 

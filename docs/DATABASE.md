@@ -1,4 +1,4 @@
-# Database — Campus Cart v1
+# Database — Kuncolim v1
 
 PostgreSQL on Supabase. Money in paise (`bigint`), times in `timestamptz`, ids `uuid`.
 

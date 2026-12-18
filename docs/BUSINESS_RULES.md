@@ -1,4 +1,4 @@
-# Business Rules — Campus Cart v1
+# Business Rules — Kuncolim v1
 
 Values marked ⚙️ are stored in market settings and can be changed by the admin. Values marked ❓ are not yet decided; see `DECISIONS.md`.
 

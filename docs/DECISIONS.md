@@ -34,5 +34,5 @@
 | P1 | Allowed student email domain(s) for NIT Goa | Phase 2 |
 | P2 | Drop point names/locations; is gate entry for sellers allowed? | Phase 4 |
 | P3 | Each shop's run times and minimum value | Phase 4 (can start with test values) |
-| P4 | How Campus Cart earns: seller commission, fixed monthly fee, student fee, or none during pilot | Before pilot |
+| P4 | How Kuncolim earns: seller commission, fixed monthly fee, student fee, or none during pilot | Before pilot |
 | P5 | Written permission from the college | Before pilot |

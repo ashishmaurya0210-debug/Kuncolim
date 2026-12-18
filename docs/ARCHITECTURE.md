@@ -1,4 +1,4 @@
-# Architecture — Campus Cart v1
+# Architecture — Kuncolim v1
 
 ## Shape
 
@@ -32,7 +32,7 @@ Supabase
 ## Folder structure
 
 ```
-campus-cart/
+kuncolim/
 ├── CLAUDE.md
 ├── docs/
 ├── supabase/

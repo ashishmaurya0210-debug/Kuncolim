@@ -1,8 +1,8 @@
-# Campus Cart
+# Kuncolim
 
 **Everything You Need, Right at Your Campus.**
 
-Campus Cart lets students at a remote college order from nearby shops. Small orders from many students are combined into one **delivery run**. When a run reaches the seller's minimum, the seller delivers everything to a campus drop point in one trip.
+Kuncolim lets students at a remote college order from nearby shops. Small orders from many students are combined into one **delivery run**. When a run reaches the seller's minimum, the seller delivers everything to a campus drop point in one trip.
 
 First market: **NIT Goa**, served by shops in Cuncolim market (about 1 km away).
 
