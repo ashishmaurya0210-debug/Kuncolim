@@ -23,6 +23,7 @@ Prove that collective delivery runs work at NIT Goa. Success means students orde
 ## Roles
 
 ### Student
+
 - Sign up with an approved college email domain, verify, log in, reset password.
 - Manage profile and phone number.
 - Browse categories, search products.
@@ -35,6 +36,7 @@ Prove that collective delivery runs work at NIT Goa. Success means students orde
 - Get notifications: run closing soon, run confirmed, run moved/cancelled, item removed, ready at drop point.
 
 ### Seller (invited by admin)
+
 - Shop profile and open/closed switch.
 - Products: add, edit, deactivate; photo; price; barcode.
 - Stock: one-tap in/out of stock, barcode scan to find a product, quick search, quantity mode or simple mode.
@@ -45,6 +47,7 @@ Prove that collective delivery runs work at NIT Goa. Success means students orde
 - See sales history.
 
 ### Admin
+
 - Manage market settings (email domains, limits, deadlines).
 - Invite sellers, assign each to a category, suspend sellers.
 - Manage categories and drop points.
