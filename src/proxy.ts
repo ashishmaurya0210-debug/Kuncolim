@@ -1,0 +1,26 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/proxy";
+import { isProtectedPath, loginPathFor } from "@/lib/redirects";
+
+export async function proxy(request: NextRequest) {
+  const { response, userId } = await updateSession(request);
+  const { pathname, search } = request.nextUrl;
+
+  if (!userId && isProtectedPath(pathname)) {
+    const url = request.nextUrl.clone();
+    const target = new URL(loginPathFor(pathname + search), url);
+    const redirect = NextResponse.redirect(target);
+    // Keep any refreshed/cleared auth cookies.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    // Everything except static files, images and the health check.
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
+};
