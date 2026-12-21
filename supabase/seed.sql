@@ -1,13 +1,12 @@
 -- Development data only. Never run against production.
--- Catalogue, sellers, restaurants and runs are added in later phases
--- (brief §24: one campus, four Mart shops, three restaurants, several runs).
+-- Catalogue: see supabase/seed_catalogue.sql (fictional shops; prices are test data).
 
 insert into public.markets (name, slug, timezone, allowed_email_domains, settings)
 values (
   'NIT Goa',
   'nit-goa',
   'Asia/Kolkata',
-  '{}', -- P1 pending: student email domain(s)
+  array['nitgoa.ac.in'],
   jsonb_build_object(
     'max_mart_sellers_per_department', 1,
     'booking_days', 2,

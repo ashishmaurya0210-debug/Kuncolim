@@ -9,7 +9,7 @@ A mobile-first marketplace for NIT Goa. **Mart** (Groceries, Fruit, Stationery, 
 ## How to work
 
 1. One phase at a time (`docs/ROADMAP.md`). Stop at the end of each phase and wait for "approved".
-2. At the start of a phase, show a short plan: scope, files, migrations, risks.
+2. Before starting a phase, explain to the owner what you will do and the task list, answer their questions, and only then build. Show scope, files, migrations, risks.
 3. At the end, report what was built, how to run it, real test output, known gaps and owner steps.
 4. A phase is done only when its "Done when" checks pass, plus format, lint, typecheck, tests, `next build` and `cf:build`.
 5. Never invent a business rule. Open decisions (`docs/DECISIONS.md`) stay configurable; example values (10% advance, ₹50 coupon) are test data only.

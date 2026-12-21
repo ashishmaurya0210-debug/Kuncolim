@@ -18,6 +18,7 @@ export type Viewer = {
   phone: string | null;
   marketId: string | null;
   roles: AppRole[];
+  lastWorkspace: AppRole | null;
 };
 
 export function initialsOf(viewer: Pick<Viewer, "fullName" | "email">): string {

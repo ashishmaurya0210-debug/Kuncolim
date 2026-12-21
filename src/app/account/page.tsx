@@ -1,16 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireViewer } from "@/modules/auth/session";
-import { signOutAction } from "@/modules/auth/actions";
+import { signOutAction, switchWorkspaceAction } from "@/modules/auth/actions";
+import type { AppRole } from "@/modules/auth/types";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Your account" };
 
-const roleLabels = { student: "Student", seller: "Seller", admin: "Admin" } as const;
+const roleLabels: Record<AppRole, string> = {
+  student: "Student",
+  seller: "Seller",
+  admin: "Admin",
+};
+const workspaceOrder: AppRole[] = ["admin", "seller", "student"];
 
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const viewer = await requireViewer("/account");
-  const { updated } = await searchParams;
+  const { updated, switch: switched } = await searchParams;
+  const currentRole =
+    viewer.lastWorkspace && viewer.roles.includes(viewer.lastWorkspace)
+      ? viewer.lastWorkspace
+      : (workspaceOrder.find((r) => viewer.roles.includes(r)) ?? null);
+  // Only admins hold more than one role (owner decision, 21 Dec 2026).
+  const canSwitch = viewer.roles.includes("admin") && viewer.roles.length > 1;
 
   return (
     <div className="mx-auto w-full max-w-md space-y-6 py-2">
@@ -24,11 +36,19 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
           Your password has been updated.
         </p>
       ) : null}
+      {switched === "failed" ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-sm text-danger"
+        >
+          Could not switch workspace. Try again.
+        </p>
+      ) : null}
 
       {viewer.roles.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          Your account is not linked to a campus yet. Sign up with your college email, or ask the
-          Kuncolim team to add you.
+          Your account is not linked to a campus yet. Sign up with your NIT Goa student email, or
+          ask the Kuncolim team to add you.
         </p>
       ) : (
         <ul className="flex flex-wrap gap-2" aria-label="Your roles">
@@ -40,31 +60,74 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         </ul>
       )}
 
+      {canSwitch ? (
+        <section
+          aria-labelledby="switch-heading"
+          className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-sm"
+        >
+          <div>
+            <h2 id="switch-heading" className="text-lg font-semibold">
+              Switch workspace
+            </h2>
+            <p className="text-sm text-muted">Kuncolim opens the workspace you used last.</p>
+          </div>
+          <form action={switchWorkspaceAction} className="grid gap-2">
+            {workspaceOrder
+              .filter((r) => viewer.roles.includes(r))
+              .map((r) => {
+                const active = r === currentRole;
+                return (
+                  <button
+                    key={r}
+                    type="submit"
+                    name="workspace"
+                    value={r}
+                    aria-pressed={active}
+                    className={
+                      "flex min-h-12 items-center justify-between rounded-xl border px-4 text-left font-semibold " +
+                      (active ? "border-action bg-action-soft" : "border-line")
+                    }
+                  >
+                    <span>
+                      {r === "student"
+                        ? "Student — shop Mart and Food Court"
+                        : `${roleLabels[r]} workspace`}
+                    </span>
+                    {active ? (
+                      <span className="text-sm text-action">Current</span>
+                    ) : (
+                      <span aria-hidden="true">→</span>
+                    )}
+                  </button>
+                );
+              })}
+          </form>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-line bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold">Your details</h2>
         <ProfileForm fullName={viewer.fullName ?? ""} phone={viewer.phone ?? ""} />
       </section>
 
-      {(viewer.roles.includes("seller") || viewer.roles.includes("admin")) && (
-        <nav className="grid gap-2" aria-label="Workspaces">
-          {viewer.roles.includes("seller") && (
-            <Link
-              href="/seller"
-              className="flex min-h-12 items-center rounded-xl border border-line px-4 font-semibold"
-            >
-              Seller workspace
-            </Link>
-          )}
-          {viewer.roles.includes("admin") && (
-            <Link
-              href="/admin"
-              className="flex min-h-12 items-center rounded-xl border border-line px-4 font-semibold"
-            >
-              Admin workspace
-            </Link>
-          )}
-        </nav>
-      )}
+      <nav className="grid gap-2" aria-label="Your lists">
+        {viewer.roles.includes("student") ? (
+          <Link
+            href="/saved"
+            className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-semibold"
+          >
+            Saved items <span aria-hidden="true">→</span>
+          </Link>
+        ) : null}
+        {!canSwitch && viewer.roles.includes("seller") ? (
+          <Link
+            href="/seller"
+            className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-semibold"
+          >
+            Seller workspace <span aria-hidden="true">→</span>
+          </Link>
+        ) : null}
+      </nav>
 
       <div className="flex items-center justify-between text-sm">
         <Link

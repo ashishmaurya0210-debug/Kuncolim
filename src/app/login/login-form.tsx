@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { signInAction } from "@/modules/auth/actions";
 import { initialFormState } from "@/modules/auth/types";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
+import { PasswordField } from "@/components/password-field";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action] = useActionState(signInAction, initialFormState);
@@ -22,10 +23,9 @@ export function LoginForm({ next }: { next: string }) {
         defaultValue={state.values?.email}
         error={state.fields?.email}
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
         error={state.fields?.password}

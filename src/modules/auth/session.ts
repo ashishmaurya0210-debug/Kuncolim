@@ -21,7 +21,7 @@ export async function getViewer(): Promise<Viewer | null> {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, email, full_name, phone, market_id")
+    .select("id, email, full_name, phone, market_id, last_workspace")
     .eq("id", userId)
     .maybeSingle();
   if (!profile) return null;
@@ -40,6 +40,7 @@ export async function getViewer(): Promise<Viewer | null> {
     roles: (roles ?? [])
       .filter((r) => r.market_id === profile.market_id)
       .map((r) => r.role as AppRole),
+    lastWorkspace: (profile.last_workspace as AppRole | null) ?? null,
   };
 }
 

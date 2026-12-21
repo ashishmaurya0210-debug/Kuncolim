@@ -3,6 +3,7 @@ export const PROTECTED_PREFIXES = [
   "/account",
   "/orders",
   "/checkout",
+  "/saved",
   "/seller",
   "/admin",
 ] as const;
