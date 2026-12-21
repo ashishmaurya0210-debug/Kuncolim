@@ -1,28 +1,40 @@
 # Kuncolim
 
-**Everything You Need, Right at Your Campus.**
+**Everything you need, right at your campus.**
 
-Kuncolim lets students at a remote college order from nearby shops. Small orders from many students are combined into one **delivery run**. When a run reaches the seller's minimum, the seller delivers everything to a campus drop point in one trip.
+NIT Goa students place individual orders from Cuncolim market. Each shop combines them into a scheduled delivery run, so even a ₹10 purchase travels with the rest of the run. Students collect at a campus drop point with an order code and a private PIN.
 
-First market: **NIT Goa**, served by shops in Cuncolim market (about 1 km away).
+- **Mart** — Groceries, Fruit, Stationery, Healthcare (non-medicine)
+- **Food Court** — several restaurants, one per cart
+- One shared cart, one receipt per shop
 
-## Status
-
-Phase 0: Planning. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
+Specification: [`docs/brief/Kuncolim_Project_Brief_v2.1.pdf`](docs/brief/Kuncolim_Project_Brief_v2.1.pdf)
 
 ## Documents
 
-| File | What it covers |
-|---|---|
-| [`CLAUDE.md`](CLAUDE.md) | Working rules for Claude Code |
-| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Scope, roles, features for v1 |
-| [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) | Runs, cutoffs, cancellations, stock, no-shows |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, modules, folder structure, background jobs |
-| [`docs/DATABASE.md`](docs/DATABASE.md) | Tables, constraints, ER diagram |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases and "Done when" checks |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decisions made and still pending |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | What is finished |
+| File                                               | Covers                                          |
+| -------------------------------------------------- | ----------------------------------------------- |
+| [`CLAUDE.md`](CLAUDE.md)                           | Working rules for Claude Code                   |
+| [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) | Runs, checkout, payments, pickup, cancellations |
+| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)     | Roles, screens, quality targets                 |
+| [`docs/DATABASE.md`](docs/DATABASE.md)             | Target schema                                   |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)     | Stack, modules, hosting                         |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md)               | Phases and done-when checks                     |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)           | Confirmed and open decisions                    |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md)             | Status                                          |
 
-## Tech stack
+## Stack
 
-Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (PostgreSQL, Auth, Storage, Cron) · Vercel · GitHub Actions
+Next.js 16 · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, Storage, Cron) · Cloudflare Workers (OpenNext) · GitHub Actions
+
+## Local setup
+
+```bash
+npm install
+cp .env.example .env.local        # fill in Supabase URL + publishable key
+cp .dev.vars.example .dev.vars
+npm run dev                       # http://localhost:3000
+npm run preview                   # production build in the Workers runtime
+```
+
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run cf:build`.

@@ -1,87 +1,74 @@
-# Architecture — Kuncolim v1
+# Architecture — Kuncolim
 
-## Shape
+## Shape (brief §15)
 
-A **modular monolith**: one Next.js app, one Supabase project per environment.
+A **mobile-first modular monolith**: one Next.js application owns all business rules. Scheduled jobs and payment webhooks call the same rules.
 
 ```
-Phone browser (student / seller / admin)
+Student / Seller / Admin (phone browser)
         │
         ▼
-Next.js on Vercel ── Server Components, Server Actions, Route Handlers
-        │                (validation with Zod, role checks)
-        ▼
-Supabase
-  ├── PostgreSQL   tables, RLS, constraints
-  │     └── SQL functions for critical transactions
-  │          place_order · cancel_suborder · process_run_cutoffs
-  │          create_runs_from_schedules · mark_out_of_stock
-  ├── Auth         email + password, email verification
-  ├── Storage      product images (public), private files (signed URLs)
-  └── Cron         create runs (hourly) · process cutoffs (every minute)
+Next.js 16 on Cloudflare Workers (OpenNext adapter)
+  Server Components · Server Actions · Route Handlers (webhooks, health)
+        │                         │
+        ▼                         ▼
+Supabase                      Payment provider (interface)
+  PostgreSQL + RLS              fake provider in development/pilot
+  SQL functions (commands)      Razorpay later, once approved
+  Auth · Storage · Cron
 ```
 
-## Key decisions
+## Decisions
 
-1. **Critical money/stock/run logic runs inside PostgreSQL functions.** Placing an order, cancelling, cutoff processing and out-of-stock handling must lock rows and run in one transaction. Doing this in the database avoids race conditions between serverless instances.
-2. **Background jobs use Supabase Cron**, not frontend timers or Vercel cron. Each job is idempotent.
-3. **Business logic outside SQL lives in `src/modules/<domain>`**, not in React components or route handlers.
-4. **Run assignment is a separate module** (`src/modules/assignment`). In v1 it returns the category seller's next open run. A future multi-seller algorithm replaces only this module.
-5. **Environments**: separate Supabase projects for development and production.
+1. **Hosting: Cloudflare Workers** via `@opennextjs/cloudflare`. GitHub for source. Local dev uses `next dev`; `npm run preview` runs the real Workers runtime.
+2. **Next.js Cache Components are off.** OpenNext does not fully support them on Cloudflare yet. Pages render per request.
+3. **Commands that touch stock, money or order status run as PostgreSQL functions** with row locks, so concurrent requests and retries are safe.
+4. **Scheduled work runs in Supabase Cron** (daily runs, cutoffs, expired holds, food deadlines, retries). Jobs scan for overdue records after an outage; the database deadline decides eligibility even if a worker runs late.
+5. **Payments behind an interface** (`PaymentProvider`: createOrder, verifyPayment, refund, transfer, reverse, fetchStatus). `FakeProvider` simulates success, failure, duplicates, delays and crashes for tests. No live money until approved.
+6. **Assignment is a replaceable function** `assignRun(market, seller, time, dropPoint)`. Pilot: the department's single seller, the student's chosen open run.
+7. **Market and role never come from the browser.** Market comes from deployment config; roles from `market_roles`.
 
-## Folder structure
+## Modules (`src/modules`)
+
+| Module                     | Owns                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `markets`                  | market, settings, pilot clock                                                      |
+| `auth`                     | sign-in, profiles, roles, seller memberships                                       |
+| `catalogue`                | departments, sellers, categories, menu tags, products, options, inventory, barcode |
+| `runs`                     | schedules, runs, drop points, progress, cutoff decisions                           |
+| `cart`                     | shared cart, one-restaurant rule                                                   |
+| `checkout`                 | quotes, coupons, grouping, reservations, order placement                           |
+| `payments`                 | provider interface, allocations, refunds, transfers, reversals, ledger, webhooks   |
+| `pickup`                   | codes, PINs, verification, COD recording                                           |
+| `policy`                   | versioned advance/cancellation policies, customer events, quality                  |
+| `notifications`, `support` | messages, complaints                                                               |
+| `ads`                      | campaigns                                                                          |
+| `admin`                    | exceptions, assignments, audit                                                     |
+
+Each module: `service.ts` (rules), `queries.ts` (reads), `actions.ts` (server actions), `schemas.ts` (Zod), `types.ts`.
+
+## Folders
 
 ```
-kuncolim/
-├── CLAUDE.md
-├── docs/
-├── supabase/
-│   ├── migrations/          # SQL migrations (schema, RLS, functions, cron)
-│   └── seed.sql             # demo data for development only
-├── src/
-│   ├── app/
-│   │   ├── (public)/        # landing, login, sign-up
-│   │   ├── (student)/       # shop, runs, cart, orders
-│   │   ├── seller/          # dashboard, products, stock, runs, handover
-│   │   ├── admin/           # runs, orders, sellers, settings, reports
-│   │   └── api/             # route handlers (webhooks later)
-│   ├── modules/
-│   │   ├── auth/
-│   │   ├── markets/
-│   │   ├── catalogue/       # categories, products, stock, barcode
-│   │   ├── runs/            # schedules, runs, cutoff
-│   │   ├── assignment/      # which run a suborder joins
-│   │   ├── orders/          # cart, checkout, suborders, OTP
-│   │   ├── notifications/
-│   │   └── admin/
-│   ├── components/          # shared UI
-│   └── lib/                 # supabase clients, money, time, validation
-└── tests/
-    ├── unit/
-    ├── db/                  # RLS and SQL function tests
-    └── e2e/
+src/app/
+  mart/ food/ cart/ checkout/ orders/      student
+  seller/                                  seller workspace
+  admin/                                   admin workspace
+  api/health  api/webhooks/payments        route handlers
+src/modules/…  src/components/…  src/lib/…
+supabase/migrations  supabase/seed.sql
+tests/unit  tests/db  tests/e2e
 ```
 
-Each module has: `service.ts` (logic), `queries.ts` (data access), `schemas.ts` (Zod), `types.ts`.
+## Theming
 
-## Security
+`<html data-mode="mart|food">` switches CSS variables (header, active tab, actions, filters, progress). Routes under `/food` use Food Court; everything else Mart. DM Sans is self-hosted (`@fontsource-variable/dm-sans`).
 
-- RLS on every table. Students see their own orders; sellers see suborders of their runs; admins see their market.
-- Roles live in `user_roles`, never in user-editable metadata.
-- The Supabase secret key is used only on the server, only where RLS must be bypassed by a trusted function.
-- Rate limits on sign-up, login, password reset, OTP entry and checkout.
+## Environments
 
-## Notifications
+|             | Supabase                | Hosting                       |
+| ----------- | ----------------------- | ----------------------------- |
+| Development | `kuncolim-dev` (Mumbai) | local + Workers preview       |
+| Production  | to create before launch | Cloudflare Workers `kuncolim` |
 
-v1: in-app notifications table, plus email for important events. Delivery is done by a worker that reads pending notifications, so failures do not block orders.
-
-## Barcode scanning
-
-In-browser camera scanning (no app install). Use the native `BarcodeDetector` API where available, with a JavaScript fallback library chosen in Phase 3.
-
-## Growth hooks (built now, used later)
-
-- `market_id` on every market-scoped table.
-- Database allows several sellers per category; v1 limits to one through a setting.
-- Assignment module behind an interface.
-- Drop points are data.
+Secrets: `SUPABASE_SECRET_KEY`, `PICKUP_PIN_SECRET`, provider keys — set with `wrangler secret put`, never in git.

@@ -1,38 +1,44 @@
 # Decisions
 
-## Confirmed by the owner
+## Confirmed (brief v2.1, final configuration — 21 Dec 2026)
 
-| # | Decision |
-|---|---|
-| D1 | First market is NIT Goa; sellers from Cuncolim market (~1 km). |
-| D2 | v1 is college-only. City/cluster design waits until after the pilot. |
-| D3 | One seller per category. Orders for a category go only to that seller. |
-| D4 | Sellers deliver themselves; no delivery partners. |
-| D5 | Minimum applies to the collective run, not to each student. |
-| D6 | Sellers can update stock quickly: toggle, barcode scan or search. |
-| D7 | No ordering through WhatsApp groups (privacy). |
-| D8 | Categories are data, not git branches. |
+| #   | Decision                                                                                                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Product name **Kuncolim** (was Campus Cart). First market NIT Goa; shops in Cuncolim market.                                                                                       |
+| D2  | Mart departments Groceries, Fruit, Stationery, Healthcare (non-medicine), one active seller each. Food Court with several restaurants, one restaurant per cart. Medicine excluded. |
+| D3  | Shared cart; per-seller slot, drop point, fallback, receipt, order code and PIN.                                                                                                   |
+| D4  | Sellers deliver their own runs to fixed drop points; no fleet. Collective minimum per run.                                                                                         |
+| D5  | Mart 100% COD during the pilot window (≤ 15 days); food mandatory advance + COD from day one.                                                                                      |
+| D6  | 7-minute free food cancellation; automatic transfer at the deadline (sandbox only until approved).                                                                                 |
+| D7  | Platform coupons; no coins. Refunds to the original payment method; no wallet.                                                                                                     |
+| D8  | Seller approval of orders commits stock.                                                                                                                                           |
+| D9  | Mart theme yellow/green, Food Court red/white, DM Sans. Optional Sponsored ad area.                                                                                                |
+| D10 | Hosting on **Cloudflare Workers** (replaces Vercel). Supabase for data, auth, storage, cron.                                                                                       |
+| D11 | Fake payment provider during development; no live money.                                                                                                                           |
+| D12 | Categories, departments, sellers, drop points and markets are data, never git branches.                                                                                            |
 
-## Defaults chosen (owner may change)
+## Engineering choices
 
-| # | Default | Reason |
-|---|---|---|
-| A1 | Medicine excluded from v1 | Online medicine sales are regulated |
-| A2 | Students pay the seller at collection (cash/UPI); online payment after pilot | No refunds, no holding money, no payment-aggregator issues |
-| A3 | Fixed weekly run schedules set by each seller | Predictable for students; one decision per run |
-| A4 | One drop point per run; students collect with OTP | One stop per trip for the seller |
-| A5 | Short run with no seller decision in 30 min → move to next run | Avoids silent cancellations |
-| A6 | Max 1 rollover per order | Prevents endless waiting |
-| A7 | Two no-shows in 30 days → blocked until admin review | Protects sellers under pay-at-collection |
-| A8 | Food uses fixed pre-order runs | Freshness |
-| A9 | Critical logic in PostgreSQL functions; jobs via Supabase Cron | Correctness under concurrency |
+| #   | Choice                                | Reason                                        |
+| --- | ------------------------------------- | --------------------------------------------- |
+| E1  | Next.js Cache Components off          | Not fully supported by OpenNext on Cloudflare |
+| E2  | Commands as PostgreSQL functions      | Locks and transactions for stock and money    |
+| E3  | PIN stored as HMAC with server secret | Brief §10 safeguards                          |
+| E4  | Pilot window stored on `markets`      | Constraint enforces ≤ 15 days                 |
 
-## Pending (owner to answer)
+## Open (brief §23) — kept as settings; example values only in tests
 
-| # | Question | Needed by |
-|---|---|---|
-| P1 | Allowed student email domain(s) for NIT Goa | Phase 2 |
-| P2 | Drop point names/locations; is gate entry for sellers allowed? | Phase 4 |
-| P3 | Each shop's run times and minimum value | Phase 4 (can start with test values) |
-| P4 | How Kuncolim earns: seller commission, fixed monthly fee, student fee, or none during pilot | Before pilot |
-| P5 | Written permission from the college | Before pilot |
+| #         | Question                                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| P1        | NIT Goa student email domain(s) for sign-in                                                                                |
+| P2        | Drop points (gates) and seller gate access                                                                                 |
+| P3        | Each shop's runs: cutoff, delivery window, minimum                                                                         |
+| P-FOOD    | Food advance rate, rounding, minimum amount; whether food uses the quality matrix                                          |
+| P-NONFOOD | Launch time, COD-only end, first-order count, initial rate, scoring inputs, thresholds                                     |
+| P-LATE    | Can students cancel food after 7 min? No-show evidence and disputes                                                        |
+| P-FORFEIT | Free-until-cutoff vs later non-refundable non-food advance (fee disabled until resolved)                                   |
+| P-RUN     | Food cutoff buffer, seller response timeout, rollover limit, perishable handling                                           |
+| P-COUPON  | Funding, eligible sellers, budget, reuse, multi-seller allocation, fees, progress basis                                    |
+| P-PAY     | Provider onboarding (Razorpay Route turnover eligibility), account type, minimums, settlement window, fees, refund reserve |
+| P-LEGAL   | Indian counsel review of cancellation charges (Consumer Protection (E-Commerce) Rules 2020, rule 4(8))                     |
+| P-REV     | How Kuncolim earns (commission, fee, ads)                                                                                  |

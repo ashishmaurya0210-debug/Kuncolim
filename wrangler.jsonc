@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kuncolim",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // Self-reference binding; must match "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "kuncolim",
+    },
+  ],
+  "observability": {
+    "enabled": true,
+  },
+  // Public (non-secret) values. Secrets such as SUPABASE_SECRET_KEY are set with
+  // `npx wrangler secret put` or in the Cloudflare dashboard, never here.
+  "vars": {
+    "NEXT_PUBLIC_MARKET_SLUG": "nit-goa",
+  },
+}
