@@ -8,11 +8,13 @@ import { BagIcon, CartIcon, FoodIcon, MapPinIcon, StoreIcon } from "@/components
 
 type Props = {
   marketName: string | null;
+  /** Initials of the signed-in user, or null when signed out. */
+  initials: string | null;
 };
 
 const modes: ShopMode[] = ["mart", "food"];
 
-export function SiteHeader({ marketName }: Props) {
+export function SiteHeader({ marketName, initials }: Props) {
   const pathname = usePathname();
   const mode = modeFromPath(pathname);
 
@@ -40,13 +42,31 @@ export function SiteHeader({ marketName }: Props) {
             </span>
           ) : null}
 
-          <Link
-            href="/cart"
-            aria-label="Cart"
-            className="ml-auto grid size-11 place-items-center rounded-xl bg-action text-action-foreground"
-          >
-            <CartIcon className="size-5" />
-          </Link>
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/cart"
+              aria-label="Cart"
+              className="grid size-11 place-items-center rounded-xl bg-action text-action-foreground"
+            >
+              <CartIcon className="size-5" />
+            </Link>
+            {initials ? (
+              <Link
+                href="/account"
+                aria-label="Your account"
+                className="grid size-11 place-items-center rounded-full bg-white text-sm font-bold text-foreground ring-1 ring-black/10"
+              >
+                {initials}
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="flex min-h-11 items-center rounded-xl bg-white px-3 text-sm font-semibold text-foreground ring-1 ring-black/10"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
         </div>
 
         <nav aria-label="Shopping mode" className="grid grid-cols-2 gap-2">

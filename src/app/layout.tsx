@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { getCurrentMarket } from "@/modules/markets/queries";
+import { getViewer } from "@/modules/auth/session";
+import { initialsOf } from "@/modules/auth/types";
 
 export const metadata: Metadata = {
   title: {
@@ -20,7 +22,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const market = await getCurrentMarket();
+  const [market, viewer] = await Promise.all([getCurrentMarket(), getViewer()]);
 
   return (
     <html lang="en" data-mode="mart" className="h-full antialiased">
@@ -31,7 +33,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <SiteHeader marketName={market?.name ?? null} />
+        <SiteHeader
+          marketName={market?.name ?? null}
+          initials={viewer ? initialsOf(viewer) : null}
+        />
         <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-5">
           {children}
         </main>
