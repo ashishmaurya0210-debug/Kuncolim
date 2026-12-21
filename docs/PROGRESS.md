@@ -1,33 +1,29 @@
 # Progress
 
-| Phase              | Status                              | Notes                                                            |
-| ------------------ | ----------------------------------- | ---------------------------------------------------------------- |
-| 0 Planning         | ✅ Approved                         | Pending decisions P1–P5 in `DECISIONS.md`                        |
-| 1 Foundation       | 🟡 Database connected, needs Vercel | Last check: `/api/health` on a Vercel preview, opened on a phone |
-| 2 Accounts & roles | ⏳ Not started                      |                                                                  |
-| 3–9                | ⏳ Not started                      |                                                                  |
+| Phase              | Status                                 | Notes                                                             |
+| ------------------ | -------------------------------------- | ----------------------------------------------------------------- |
+| 0 Planning         | ✅ Rewritten from brief v2.1 (21 Dec)  | Open decisions in `DECISIONS.md`                                  |
+| 1 Foundation       | ✅ Verified locally in Workers runtime | Needs Cloudflare account connected to GitHub for a public preview |
+| 2 Accounts & roles | ⏳ Next                                | Needs P1 (student email domain)                                   |
+| 3–8                | ⏳                                     | See `ROADMAP.md`                                                  |
 
 ## Environments
 
-| Environment | Supabase project | Region                | Ref                    |
-| ----------- | ---------------- | --------------------- | ---------------------- |
-| Development | `kuncolim-dev`   | Mumbai (`ap-south-1`) | `pqjooclkavvvstvskyyg` |
-| Production  | not created yet  |                       |                        |
+| Environment | Supabase                                           | Hosting                                      |
+| ----------- | -------------------------------------------------- | -------------------------------------------- |
+| Development | `kuncolim-dev`, Mumbai, ref `pqjooclkavvvstvskyyg` | local `next dev`, `npm run preview`          |
+| Production  | not created                                        | Cloudflare Workers `kuncolim` (not deployed) |
 
 ## Phase 1 — what exists
 
-- Next.js 16 (App Router, Cache Components), TypeScript strict, Tailwind 4, ESLint, Prettier.
-- `src/lib/env.ts` — validated environment variables (lazy, so CI builds without secrets).
-- `src/lib/supabase/{server,client}.ts` — Supabase clients (RLS applies).
-- `src/lib/money.ts`, `src/lib/time.ts` — paise and IST helpers, with tests.
-- `supabase/migrations/20261218170109_markets.sql` — `markets` table with RLS. Applied to `kuncolim-dev`; NIT Goa seeded.
-- `tests/db/markets_rls.sql` — passes on `kuncolim-dev`: anon reads only safe columns and cannot write.
-- Supabase security advisor: no issues.
-- `GET /api/health` — reports whether the database is reachable and the market exists.
-- Mobile layout shell, design tokens, home page, 404 page, web app manifest.
-- GitHub Actions CI: format, lint, typecheck, tests, build — passing.
+- Next.js 16, TypeScript strict, Tailwind 4, ESLint, Prettier. Cache Components off (OpenNext limitation).
+- Cloudflare Workers via `@opennextjs/cloudflare` (`wrangler.jsonc`, `open-next.config.ts`, `public/_headers`). `npm run cf:build` and `npm run preview`.
+- Theme switching: `/mart` yellow/green, `/food` red/white, DM Sans self-hosted. Header with wordmark, bag icon, market, cart, mode tabs. `/` redirects to `/mart`.
+- Supabase clients; validated env; paise and IST helpers.
+- Migrations on `kuncolim-dev`: `20261218170109_markets`, `20261221140311_market_pilot_dates` (launch_at, cod_only_until ≤ 15 days, v2.1 settings).
+- `tests/db/markets_rls.sql` passes. Supabase security advisor: no issues.
+- CI: format, lint, typecheck, unit tests (8), `next build`, `cf:build`.
 
-## Phase 1 — remaining to close
+## Verified on 21 Dec (local Workers runtime via `wrangler dev`)
 
-1. Import the repo into Vercel and add the environment variables.
-2. Open `/api/health` on the Vercel preview from a phone; expect `"status":"ok"` and NIT Goa.
+`/` → 307 to `/mart`; `/mart`, `/food`, `/cart` 200 with market name from the database; `/api/health` 200 `{"status":"ok","database":"connected","market":{"name":"NIT Goa"}}`; unknown page 404.

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { getCurrentMarket } from "@/modules/markets/queries";
 
 export const metadata: Metadata = {
   title: {
@@ -8,33 +9,32 @@ export const metadata: Metadata = {
     template: "%s · Kuncolim",
   },
   description:
-    "Order groceries, food and stationery from nearby shops. Orders are delivered together to your campus drop point.",
+    "Order groceries, fruit, stationery and food from nearby shops. Every shop combines campus orders into one scheduled delivery.",
   applicationName: "Kuncolim",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0f766e",
+  themeColor: "#ffdc32",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const market = await getCurrentMarket();
+
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" data-mode="mart" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-action focus:px-4 focus:py-2 focus:text-action-foreground"
         >
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+        <SiteHeader marketName={market?.name ?? null} />
+        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-5">
           {children}
         </main>
-        <footer className="border-t border-line px-4 py-6 text-center text-sm text-muted">
-          Kuncolim · NIT Goa
-        </footer>
       </body>
     </html>
   );

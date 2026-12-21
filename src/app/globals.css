@@ -1,18 +1,46 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
 
-/* Design tokens. Use these names in components, not raw colours. */
-:root {
+/*
+ * Design tokens (brief §03). Components use the semantic names only.
+ * The whole interface switches theme with data-mode on <html>:
+ *   mart  → yellow header, green actions
+ *   food  → red header, red actions, pale pink filters
+ */
+:root,
+[data-mode="mart"] {
   --background: #ffffff;
-  --foreground: #111827;
+  --foreground: #172918;
   --muted: #4b5563;
   --line: #e5e7eb;
-  --surface: #f9fafb;
-  --brand: #0f766e;
-  --brand-strong: #115e59;
-  --brand-soft: #ccfbf1;
+  --surface: #f5f7f5;
+
+  --header: #ffdc32;
+  --header-foreground: #172918;
+  --tab-active: #ffda28;
+  --tab-active-foreground: #172918;
+  --action: #0b7522;
+  --action-foreground: #ffffff;
+  --action-soft: #e8f5ea;
+  --filter: #e8f5ea;
+  --progress: #0b7522;
+
+  --rating: #0b7522;
   --success: #15803d;
   --warning: #b45309;
   --danger: #b91c1c;
+}
+
+[data-mode="food"] {
+  --header: #df243f;
+  --header-foreground: #ffffff;
+  --tab-active: #df243f;
+  --tab-active-foreground: #ffffff;
+  --action: #ca1934;
+  --action-foreground: #ffffff;
+  --action-soft: #fff0f3;
+  --filter: #fff0f3;
+  --progress: #ca1934;
 }
 
 @theme inline {
@@ -21,13 +49,20 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-surface: var(--surface);
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --color-tab-active: var(--tab-active);
+  --color-tab-active-foreground: var(--tab-active-foreground);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
+  --color-action-soft: var(--action-soft);
+  --color-filter: var(--filter);
+  --color-progress: var(--progress);
+  --color-rating: var(--rating);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 body {

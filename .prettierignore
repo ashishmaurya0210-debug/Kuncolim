@@ -5,3 +5,5 @@ package-lock.json
 next-env.d.ts
 AGENTS.md
 supabase/.temp
+.open-next
+.wrangler
