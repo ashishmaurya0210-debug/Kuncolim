@@ -120,7 +120,7 @@ export default async function DepartmentPage({
     <div className="space-y-4 md:space-y-6">
       {/* Departments: each selects one seller (brief §04) */}
       <nav aria-label="Departments" className="-mt-1 border-b border-line">
-        <ul className="grid grid-cols-4 md:flex md:justify-center md:gap-10 xl:gap-20">
+        <ul className="grid grid-cols-4 md:flex md:justify-center md:gap-2 lg:gap-10 xl:gap-20">
           {departments.map((d) => {
             const active = d.slug === slug;
             return (

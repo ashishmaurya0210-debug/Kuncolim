@@ -25,7 +25,7 @@ export function HeaderSearch() {
     <form
       action={action}
       role="search"
-      className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-white px-4 shadow-sm ring-1 ring-black/5 md:min-h-14 md:px-5"
+      className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl bg-white px-4 shadow-sm ring-1 ring-black/5 md:min-h-14 md:px-4 xl:px-5"
     >
       <SearchIcon className="size-5 shrink-0 text-search-icon md:size-6" />
       <label htmlFor="site-search" className="sr-only">
