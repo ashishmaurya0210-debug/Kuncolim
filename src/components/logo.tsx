@@ -41,12 +41,14 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <span className="flex items-center gap-1 md:gap-2">
       <LogoMark
-        className={size === "sm" ? "size-8 shrink-0" : "size-7 shrink-0 md:size-12 md:-mt-1"}
+        className={
+          size === "sm" ? "size-8 shrink-0" : "size-7 shrink-0 md:size-10 md:-mt-1 xl:size-12"
+        }
       />
       <span
         className={
           "font-extrabold tracking-[-0.03em] text-[var(--logo-word)] " +
-          (size === "sm" ? "text-xl" : "text-[19px] md:text-[34px]")
+          (size === "sm" ? "text-xl" : "text-[19px] md:text-[26px] xl:text-[34px]")
         }
       >
         Kuncolim

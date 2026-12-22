@@ -93,7 +93,7 @@ export function SiteHeader({
     <>
       <header className="sticky top-0 z-40 bg-header text-header-foreground shadow-sm">
         <div
-          className={`${CONTAINER} flex flex-wrap items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:h-24 md:flex-nowrap md:gap-6 md:py-0`}
+          className={`${CONTAINER} flex flex-wrap items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:h-24 md:flex-nowrap md:gap-3 md:py-0 xl:gap-6`}
         >
           <Link
             href={MODE_PATHS[mode]}
@@ -104,7 +104,7 @@ export function SiteHeader({
           </Link>
 
           {marketName ? (
-            <div className="flex min-w-0 shrink items-center md:gap-6">
+            <div className="flex min-w-0 shrink items-center md:shrink-0 md:gap-3 xl:gap-6">
               <span
                 aria-hidden="true"
                 className="hidden h-12 w-px bg-current opacity-20 md:block"
@@ -124,28 +124,28 @@ export function SiteHeader({
             </Suspense>
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0 md:gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0 md:gap-2 xl:gap-3">
             <Link
               href="/saved"
               aria-label="Saved items"
-              className={`${SOFT_BUTTON} hidden md:grid`}
+              className={`${SOFT_BUTTON} hidden lg:grid`}
             >
               <HeartIcon className="size-6" />
             </Link>
             <Link
               href="/orders"
               aria-label="Your orders"
-              className={`${SOFT_BUTTON} hidden md:grid`}
+              className={`${SOFT_BUTTON} hidden lg:grid`}
             >
               <ReceiptIcon className="size-6" />
             </Link>
             <Link
               href="/cart"
               aria-label={cartLabel}
-              className="relative flex size-10 items-center justify-center gap-2 rounded-xl bg-header-cta font-bold text-header-cta-foreground md:h-14 md:w-auto md:px-6 md:text-lg"
+              className="relative flex size-10 items-center justify-center gap-2 rounded-xl bg-header-cta font-bold text-header-cta-foreground md:size-[52px] lg:h-14 lg:w-auto lg:px-6 lg:text-lg"
             >
               <CartIcon className="size-5 md:size-6" />
-              <span className="hidden md:inline">Cart</span>
+              <span className="hidden lg:inline">Cart</span>
               {cartCount > 0 ? (
                 <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-white px-1 text-xs font-bold text-foreground ring-1 ring-black/10">
                   {cartCount > 99 ? "99+" : cartCount}
