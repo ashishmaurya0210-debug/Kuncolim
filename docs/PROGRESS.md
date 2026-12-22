@@ -1,13 +1,13 @@
 # Progress
 
-| Phase              | Status                      | Notes                                   |
-| ------------------ | --------------------------- | --------------------------------------- |
-| 0 Planning         | ✅ Merged (#1)              | Brief v2.1                              |
-| 1 Foundation       | ✅ Merged (#1)              | Cloudflare Workers, themes, pilot dates |
-| 2 Accounts & roles | ✅ Merged (#2)              | P1 resolved (D17)                       |
-| 3 Catalogue        | ✅ Built, awaiting approval | PR #3                                   |
-| 4 Runs & checkout  | ⏳ Next                     |                                         |
-| 5–8                | ⏳                          | See `ROADMAP.md`                        |
+| Phase              | Status         | Notes                                   |
+| ------------------ | -------------- | --------------------------------------- |
+| 0 Planning         | ✅ Merged (#1) | Brief v2.1                              |
+| 1 Foundation       | ✅ Merged (#1) | Cloudflare Workers, themes, pilot dates |
+| 2 Accounts & roles | ✅ Merged (#2) | P1 resolved (D17)                       |
+| 3 Catalogue        | ✅ Merged (#3) | Includes the 22 Dec storefront redesign |
+| 4 Runs & checkout  | ⏳ Next        |                                         |
+| 5–8                | ⏳             | See `ROADMAP.md`                        |
 
 ## Phase 3 — what exists
 
