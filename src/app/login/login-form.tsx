@@ -6,6 +6,7 @@ import { signInAction } from "@/modules/auth/actions";
 import { initialFormState } from "@/modules/auth/types";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
 import { PasswordField } from "@/components/password-field";
+import { ResendConfirmation } from "./resend-confirmation";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action] = useActionState(signInAction, initialFormState);
@@ -13,6 +14,9 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="next" value={next} />
       <FormMessage status={state.status} message={state.message} />
+      {state.code === "email_not_confirmed" && state.values?.email ? (
+        <ResendConfirmation key={state.values.email} email={state.values.email} />
+      ) : null}
       <Field
         label="Email"
         name="email"

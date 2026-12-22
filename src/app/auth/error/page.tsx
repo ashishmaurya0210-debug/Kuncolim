@@ -23,6 +23,10 @@ export default function AuthErrorPage() {
         >
           Request a new reset link
         </Link>
+        <p className="pt-1 text-center text-muted">
+          Confirming a new account? Sign in with your email and password and choose{" "}
+          <strong>Send a new confirmation link</strong>.
+        </p>
       </div>
     </AuthCard>
   );

@@ -84,11 +84,15 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   const supabase = await createSupabaseServerClient();
   const { data: signIn, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    const message =
-      error.code === "email_not_confirmed"
-        ? "Verify your email first. Check your inbox for the link."
-        : "Email or password is incorrect.";
-    return { status: "error", message, values };
+    if (error.code === "email_not_confirmed") {
+      return {
+        status: "error",
+        message: "Verify your email first. Open the link we sent, or get a new one below.",
+        values,
+        code: "email_not_confirmed",
+      };
+    }
+    return { status: "error", message: "Email or password is incorrect.", values };
   }
 
   revalidatePath("/", "layout");

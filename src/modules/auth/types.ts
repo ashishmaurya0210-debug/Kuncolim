@@ -7,6 +7,8 @@ export type FormState = {
   message?: string;
   fields?: FieldErrors;
   values?: Record<string, string>;
+  /** Machine-readable reason, for follow-up actions (e.g. "email_not_confirmed"). */
+  code?: string;
 };
 
 export const initialFormState: FormState = { status: "idle" };
