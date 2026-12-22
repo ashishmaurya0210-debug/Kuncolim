@@ -99,6 +99,18 @@ with sync_playwright() as p:
     page.wait_for_url(re.compile("/saved"))
     check("Saved button opens Saved items", page.get_by_role("heading", name="Saved items").is_visible())
 
+    # Mart / Food Court tabs only on shopping pages.
+    tabs_on = []
+    for path in ("/mart/groceries", "/food", "/food/crust-and-co"):
+        page.goto(f"{BASE}{path}")
+        tabs_on.append(page.get_by_role("navigation", name="Shopping mode").count() == 1)
+    check("Mode tabs show on Mart, Food Court and restaurant pages", all(tabs_on))
+    tabs_off = []
+    for path in ("/account", "/cart", "/orders", "/saved"):
+        page.goto(f"{BASE}{path}")
+        tabs_off.append(page.get_by_role("navigation", name="Shopping mode").count() == 0)
+    check("Mode tabs hidden on account, cart, orders and saved", all(tabs_off))
+
     # Pickup point: two hostel gates, choice remembered.
     page.goto(f"{BASE}/mart/groceries")
     page.get_by_role("button", name=re.compile("Pickup point")).click()
@@ -185,6 +197,11 @@ with sync_playwright() as p:
 
     # Signed-out visitor can browse with the new header.
     anon = browser.new_context(**laptop).new_page()
+    hidden = []
+    for path in ("/login", "/signup", "/forgot-password"):
+        anon.goto(f"{BASE}{path}")
+        hidden.append(anon.get_by_role("navigation", name="Shopping mode").count() == 0)
+    check("Mode tabs hidden on sign-in, sign-up and forgot password", all(hidden))
     anon.goto(f"{BASE}/mart/groceries")
     check("Signed-out header shows Sign in and gates", anon.get_by_role("link", name="Sign in").is_visible()
           and "Hostel Gate 1" in anon.locator("header").inner_text())
