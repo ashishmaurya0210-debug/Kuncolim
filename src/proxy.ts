@@ -5,7 +5,14 @@ import { MODE_HEADER, modeFromPath } from "@/lib/mode";
 import { workspaceFromPath } from "@/lib/workspace";
 
 export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
+
+  // An expired or reused email link that Supabase sent to some page other than
+  // /auth/callback: show the friendly "link expired" page instead.
+  if (searchParams.has("error_code") && pathname !== "/auth/error") {
+    return NextResponse.redirect(new URL("/auth/error", request.nextUrl));
+  }
+
   const mode = workspaceFromPath(pathname) ? "mart" : modeFromPath(pathname);
   const { response, userId } = await updateSession(request, { [MODE_HEADER]: mode });
 

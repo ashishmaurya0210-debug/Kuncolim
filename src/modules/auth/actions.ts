@@ -163,9 +163,22 @@ export async function requestPasswordResetAction(
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
   });
-  if (error) console.error("Password reset request failed", error.code);
+  if (error) {
+    // Supabase answers the same for known and unknown emails, so an error here is a
+    // sending problem (email service, rate limit), not "no such account". Showing it
+    // reveals nothing about which emails exist.
+    console.error("Password reset request failed", error.code, error.status);
+    return {
+      status: "error",
+      message:
+        error.code === "over_email_send_rate_limit" || error.status === 429
+          ? "Too many emails sent. Wait a few minutes and try again."
+          : "We couldn't send the email right now. Try again in a few minutes.",
+      values,
+    };
+  }
 
-  // Always the same answer, so the form cannot reveal which emails exist.
+  // Same answer whether or not the account exists, so the form cannot reveal which emails exist.
   return {
     status: "success",
     message: "If an account exists for that email, a reset link is on its way.",
