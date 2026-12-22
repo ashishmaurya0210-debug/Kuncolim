@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { isProtectedPath, loginPathFor } from "@/lib/redirects";
+import { MODE_HEADER, modeFromPath } from "@/lib/mode";
+import { workspaceFromPath } from "@/lib/workspace";
 
 export async function proxy(request: NextRequest) {
-  const { response, userId } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+  const mode = workspaceFromPath(pathname) ? "mart" : modeFromPath(pathname);
+  const { response, userId } = await updateSession(request, { [MODE_HEADER]: mode });
 
   if (!userId && isProtectedPath(pathname)) {
     const url = request.nextUrl.clone();

@@ -14,7 +14,8 @@ import {
   signInSchema,
   signUpSchema,
 } from "./schemas";
-import type { FormState } from "./types";
+import type { AppRole, FormState } from "./types";
+import { landingPath, WORKSPACE_HOME } from "@/lib/workspace";
 
 function text(formData: FormData, key: string): string {
   const v = formData.get(key);
@@ -40,7 +41,9 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   if (!allowed) {
     return {
       status: "error",
-      fields: { email: "Use your college email address to sign up." },
+      fields: {
+        email: "Use your NIT Goa student email address (like 24eee1007@nitgoa.ac.in) to sign up.",
+      },
       values,
     };
   }
@@ -69,6 +72,7 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   return {
     status: "success",
     message: `We sent a verification link to ${parsed.data.email}. Open it to finish signing up.`,
+    values: { email: parsed.data.email },
   };
 }
 
@@ -78,7 +82,7 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data: signIn, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     const message =
       error.code === "email_not_confirmed"
@@ -88,7 +92,55 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   }
 
   revalidatePath("/", "layout");
-  redirect(safeNextPath(formData.get("next")));
+
+  // A page the person was trying to open wins; otherwise reopen their last workspace.
+  const requested = safeNextPath(formData.get("next"), "");
+  if (requested) redirect(requested);
+
+  const userId = signIn.user?.id;
+  const [{ data: profile }, { data: roles }] = await Promise.all([
+    supabase.from("profiles").select("market_id, last_workspace").eq("id", userId).maybeSingle(),
+    supabase.from("market_roles").select("role, market_id").eq("user_id", userId),
+  ]);
+  const myRoles = (roles ?? [])
+    .filter((r) => r.market_id === profile?.market_id)
+    .map((r) => r.role as AppRole);
+  redirect(landingPath(myRoles, (profile?.last_workspace as AppRole | null) ?? null));
+}
+
+/** Profile → Switch workspace (admins only hold more than one role). */
+export async function switchWorkspaceAction(formData: FormData): Promise<void> {
+  const workspace = formData.get("workspace");
+  if (workspace !== "student" && workspace !== "seller" && workspace !== "admin") return;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("set_last_workspace", { p_workspace: workspace });
+  if (error) redirect("/account?switch=failed");
+  revalidatePath("/", "layout");
+  redirect(WORKSPACE_HOME[workspace]);
+}
+
+/** "Didn't get the email?" on the sign-up confirmation screen. */
+export async function resendVerificationAction(email: string): Promise<FormState> {
+  const parsed = emailOnlySchema.safeParse({ email });
+  if (!parsed.success) return { status: "error", message: "Enter a valid email address." };
+  const supabase = await createSupabaseServerClient();
+  const siteUrl = await getSiteUrl();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: { emailRedirectTo: `${siteUrl}/auth/callback?next=/mart` },
+  });
+  if (error) {
+    console.error("Resend verification failed", error.code);
+    return {
+      status: "error",
+      message:
+        error.code === "over_email_send_rate_limit"
+          ? "Please wait a minute before asking for another email."
+          : "Could not resend the email. Try again shortly.",
+    };
+  }
+  return { status: "success", message: "Sent again. Check your inbox and spam folder." };
 }
 
 export async function signOutAction(): Promise<void> {

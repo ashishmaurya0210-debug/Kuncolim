@@ -1,15 +1,29 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { signUpAction } from "@/modules/auth/actions";
 import { initialFormState } from "@/modules/auth/types";
 import { Field, FormMessage, SubmitButton } from "@/components/form";
+import { PasswordField } from "@/components/password-field";
+import { CheckEmail } from "./check-email";
 
+/** Remounting the form (new key) clears it for "Wrong email? Start again". */
 export function SignUpForm() {
+  const [attempt, setAttempt] = useState(0);
+  return <SignUpAttempt key={attempt} onRestart={() => setAttempt((a) => a + 1)} />;
+}
+
+function SignUpAttempt({ onRestart }: { onRestart: () => void }) {
   const [state, action] = useActionState(signUpAction, initialFormState);
 
-  if (state.status === "success") {
-    return <FormMessage status="success" message={state.message} />;
+  if (state.status === "success" && state.values?.email) {
+    return (
+      <CheckEmail
+        email={state.values.email}
+        message={state.message ?? ""}
+        onWrongEmail={onRestart}
+      />
+    );
   }
 
   return (
@@ -32,12 +46,11 @@ export function SignUpForm() {
         required
         defaultValue={state.values?.email}
         error={state.fields?.email}
-        hint="Use your NIT Goa email. We'll send a verification link."
+        hint="Your NIT Goa student email, e.g. 24eee1007@nitgoa.ac.in. We'll send a verification link."
       />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         required
         minLength={8}

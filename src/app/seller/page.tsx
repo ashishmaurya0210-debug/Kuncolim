@@ -1,13 +1,6 @@
-import type { Metadata } from "next";
-import { EmptyState } from "@/components/empty-state";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Seller workspace" };
-
-// Today's runs, inventory, packing lists and pickup arrive in Phases 3–5.
+// Today's runs arrive in Phase 4; until then the seller home is the inventory.
 export default function SellerHomePage() {
-  return (
-    <EmptyState title="Seller workspace">
-      Your shop is not set up yet. The Kuncolim team will link your account to your shop.
-    </EmptyState>
-  );
+  redirect("/seller/inventory");
 }

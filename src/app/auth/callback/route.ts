@@ -12,7 +12,13 @@ export async function GET(request: NextRequest) {
   const next = safeNextPath(searchParams.get("next"));
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
+  const rawType = searchParams.get("type");
+  // Only the email link types Kuncolim sends (see supabase/templates).
+  const type = (["email", "signup", "recovery", "invite"] as const).includes(
+    rawType as "email" | "signup" | "recovery" | "invite",
+  )
+    ? (rawType as EmailOtpType)
+    : null;
 
   const supabase = await createSupabaseServerClient();
 

@@ -15,3 +15,6 @@ export const MODE_LABELS: Record<ShopMode, string> = {
 export function modeFromPath(pathname: string): ShopMode {
   return pathname === "/food" || pathname.startsWith("/food/") ? "food" : "mart";
 }
+
+/** Request header the proxy sets so the root layout themes the first paint (no colour flash). */
+export const MODE_HEADER = "x-kuncolim-mode";

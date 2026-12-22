@@ -8,10 +8,12 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
+const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? null;
+
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next } = await searchParams;
-  const nextPath = safeNextPath(next);
-  if (await getViewer()) redirect(nextPath);
+  const nextPath = safeNextPath(next, "");
+  if (await getViewer()) redirect(nextPath || "/mart");
 
   return (
     <AuthCard
@@ -30,6 +32,20 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       }
     >
       <LoginForm next={nextPath} />
+      <p className="mt-5 border-t border-line pt-4 text-center text-sm text-muted">
+        Are you a shop owner? Shops join by invitation from the Kuncolim team.
+        {supportEmail ? (
+          <>
+            {" "}
+            <a
+              href={`mailto:${supportEmail}?subject=Kuncolim%20shop%20enquiry`}
+              className="font-semibold text-action underline-offset-4 hover:underline"
+            >
+              Contact us
+            </a>
+          </>
+        ) : null}
+      </p>
     </AuthCard>
   );
 }

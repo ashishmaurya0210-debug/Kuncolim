@@ -1,10 +1,14 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
+import { getDepartments } from "@/modules/catalogue/queries";
+import { getCurrentMarket } from "@/modules/markets/queries";
 
-export const metadata: Metadata = { title: "Mart" };
-
-// Departments, filters and products arrive in Phase 3 (catalogue).
-export default function MartPage() {
+// Mart opens on the first department (brief §04: Groceries, Popular).
+export default async function MartHome() {
+  const market = await getCurrentMarket();
+  const departments = market ? await getDepartments(market.id) : [];
+  const first = departments.find((d) => d.seller) ?? departments[0];
+  if (first) redirect(`/mart/${first.slug}`);
   return (
     <EmptyState title="Mart shops are being set up">
       Groceries, fruit, stationery and everyday essentials from Cuncolim market will appear here.

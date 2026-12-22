@@ -25,6 +25,20 @@
   --filter: #e8f5ea;
   --progress: #0b7522;
 
+  --header-soft: #fff6cc;
+  --header-soft-foreground: #0b7522;
+  --header-cta: #0b7522;
+  --header-cta-foreground: #ffffff;
+  --search-icon: #0b7522;
+  --logo-bag: #172918;
+  --logo-mark: #ffdc32;
+  --logo-word: #172918;
+  --tab-inactive: #f6f6f6;
+  --rail-active: #eff9ee;
+  --card-tint: #e5f5ea;
+  --progress-track: #bdddcc;
+  --chip-ring-bg: #eff9ee;
+
   --rating: #0b7522;
   --success: #15803d;
   --warning: #b45309;
@@ -40,7 +54,26 @@
   --action-foreground: #ffffff;
   --action-soft: #fff0f3;
   --filter: #fff0f3;
-  --progress: #ca1934;
+  --progress: #e03653;
+
+  --header-soft: rgb(255 255 255 / 0.18);
+  --header-soft-foreground: #ffffff;
+  --header-cta: #ffffff;
+  --header-cta-foreground: #df243f;
+  --search-icon: #df243f;
+  --logo-bag: #ffffff;
+  --logo-mark: #df243f;
+  --logo-word: #ffffff;
+  --card-tint: #fff0f3;
+  --progress-track: #f7dadf;
+  --chip-ring-bg: #fef1f4;
+}
+
+/* Seller and admin workspaces use a dark bar. */
+[data-workspace] {
+  --logo-bag: #ffffff;
+  --logo-mark: #172918;
+  --logo-word: #ffffff;
 }
 
 @theme inline {
@@ -58,6 +91,16 @@
   --color-action-soft: var(--action-soft);
   --color-filter: var(--filter);
   --color-progress: var(--progress);
+  --color-header-soft: var(--header-soft);
+  --color-header-soft-foreground: var(--header-soft-foreground);
+  --color-header-cta: var(--header-cta);
+  --color-header-cta-foreground: var(--header-cta-foreground);
+  --color-search-icon: var(--search-icon);
+  --color-tab-inactive: var(--tab-inactive);
+  --color-rail-active: var(--rail-active);
+  --color-card-tint: var(--card-tint);
+  --color-progress-track: var(--progress-track);
+  --color-chip-ring-bg: var(--chip-ring-bg);
   --color-rating: var(--rating);
   --color-success: var(--success);
   --color-warning: var(--warning);

@@ -16,21 +16,35 @@
 | D10 | Hosting on **Cloudflare Workers** (replaces Vercel). Supabase for data, auth, storage, cron.                                                                                       |
 | D11 | Fake payment provider during development; no live money.                                                                                                                           |
 | D12 | Categories, departments, sellers, drop points and markets are data, never git branches.                                                                                            |
+| D13 | Every screen works on phone and laptop.                                                                                                                                            |
+| D14 | Only admins may hold more than one role (admin + student). Admins switch workspace from their profile page.                                                                        |
+| D15 | Kuncolim reopens the workspace a person used last (student, seller or admin).                                                                                                      |
+| D16 | Sellers and admins join by invite only. Public sign-up is for students only.                                                                                                       |
+| D17 | Student sign-up accepts only student-format `nitgoa.ac.in` addresses (e.g. `24eee1007@nitgoa.ac.in`, case-insensitive). Faculty-style addresses are refused. Resolves P1.          |
+| D18 | Verification and invite emails go through Brevo SMTP (free tier, 300/day), configured in Supabase Auth.                                                                            |
+| D19 | The owner has one account (admin + student roles).                                                                                                                                 |
+| D20 | Storefront follows the owner's 22 Dec design: K-bag logo (black/yellow on Mart, white/red on Food Court), search in the header, pickup selector, categories card, wide layout.     |
+| D21 | Pickup points shown in the header are data: Hostel Gate 1 and Hostel Gate 2 for NIT Goa. The choice is remembered on the device.                                                   |
+| D22 | Ads: admins add them on /admin/ads and turn them on or off. A "Sponsored" column shows on the right of Mart or Food Court, laptops only, and only while an ad is on.               |
+| D23 | Category, department and shop pictures are admin-managed slots; until filled, the item illustration or a plain tile shows.                                                         |
 
 ## Engineering choices
 
-| #   | Choice                                | Reason                                        |
-| --- | ------------------------------------- | --------------------------------------------- |
-| E1  | Next.js Cache Components off          | Not fully supported by OpenNext on Cloudflare |
-| E2  | Commands as PostgreSQL functions      | Locks and transactions for stock and money    |
-| E3  | PIN stored as HMAC with server secret | Brief §10 safeguards                          |
-| E4  | Pilot window stored on `markets`      | Constraint enforces ≤ 15 days                 |
+| #   | Choice                                | Reason                                                          |
+| --- | ------------------------------------- | --------------------------------------------------------------- |
+| E1  | Next.js Cache Components off          | Not fully supported by OpenNext on Cloudflare                   |
+| E2  | Commands as PostgreSQL functions      | Locks and transactions for stock and money                      |
+| E3  | PIN stored as HMAC with server secret | Brief §10 safeguards                                            |
+| E4  | Pilot window stored on `markets`      | Constraint enforces ≤ 15 days                                   |
+| E5  | `src/proxy.ts` (Node runtime)         | OpenNext calls it experimental; verified in the Workers runtime |
+| E6  | Single-role trigger on `market_roles` | Enforces D14 in the database                                    |
+| E7  | Security-definer helpers in `private` | Not exposed through the API                                     |
 
 ## Open (brief §23) — kept as settings; example values only in tests
 
 | #         | Question                                                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| P1        | NIT Goa student email domain(s) for sign-in                                                                                |
+| P1        | ~~NIT Goa student email domain~~ — resolved by D17                                                                         |
 | P2        | Drop points (gates) and seller gate access                                                                                 |
 | P3        | Each shop's runs: cutoff, delivery window, minimum                                                                         |
 | P-FOOD    | Food advance rate, rounding, minimum amount; whether food uses the quality matrix                                          |

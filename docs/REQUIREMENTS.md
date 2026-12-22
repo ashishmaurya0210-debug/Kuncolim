@@ -19,6 +19,8 @@ NIT Goa students place individual orders; each shop combines them into a schedul
 
 ## Roles
 
+Students sign up with a student-format `nitgoa.ac.in` email. Sellers and admins are invited. Only admins can also hold the student role; they switch workspace from their profile, and Kuncolim reopens the last workspace used. Every screen works on phone and laptop.
+
 ### Student
 
 Sign in, browse Mart and Food Court, see run progress, save items, shared cart, pick slot / drop point / fallback per seller, apply a coupon, pay the advance, receive per-seller receipts, track, cancel, collect with PIN, report a problem.

@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
     // optimisation is not enabled for the pilot.
     unoptimized: true,
   },
+  experimental: {
+    serverActions: {
+      // Ad and product pictures are capped at 2 MB; leave room for multipart overhead.
+      bodySizeLimit: "2.5mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
