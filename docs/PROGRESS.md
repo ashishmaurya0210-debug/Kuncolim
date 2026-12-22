@@ -29,7 +29,7 @@
 - Wide Mart / Food Court tabs; department row with green underline; light-green shop card (run figures appear in Phase 4); Categories card; new product cards; Food Court circles and restaurant cards.
 - Ads: `ads` table + `ad-images` bucket, admin screen `/admin/ads` (add with picture, on/off, delete, dates in India time, internal links only, audited). Sponsored column on laptops only.
 - `/orders` page (empty until checkout).
-- Checks: `tests/e2e/storefront.py` 31/31, `tests/e2e/phase3_catalogue.py` 41/41 (Workers runtime); 36 unit tests; lint, typecheck, format, `next build`, `cf:build`. `tests/db/storefront_rls.sql` waits for the owner to approve running it in Supabase.
+- Checks (Workers runtime): `tests/e2e/storefront.py` 31/31, `phase3_catalogue.py` 41/41, `phase2_auth.py` 18/18 (updated for Phase 3 wording; open-redirect check now tries three forms). `tests/db/storefront_rls.sql` pass. 36 unit tests; lint, typecheck, format, `next build`, `cf:build`. Security advisor: no new findings.
 
 ## Phase 3 — known gaps
 

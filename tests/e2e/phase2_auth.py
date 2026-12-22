@@ -40,7 +40,7 @@ with sync_playwright() as p:
     page.fill("input[name=email]", "someone@gmail.com")
     page.fill("input[name=password]", "longenough1")
     page.click("button[type=submit]")
-    page.wait_for_selector("text=Use your college email address to sign up.")
+    page.wait_for_selector("text=Use your NIT Goa student email address")
     check("non-college email rejected", True)
     page.screenshot(path=f"{SHOTS}/phase2-signup-rejected.png")
 
@@ -89,7 +89,8 @@ with sync_playwright() as p:
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "seller@kuncolim.test", "/seller")
-    check("seller opens seller workspace", page.get_by_role("heading", name="Seller workspace").is_visible())
+    check("seller opens seller workspace (Inventory)",
+          "/seller/inventory" in page.url and page.get_by_role("heading", name="Inventory").count() == 1)
     page.goto(f"{BASE}/admin")
     check("seller blocked from admin", page.get_by_text("have access to the admin workspace").is_visible())
     ctx.close()
@@ -97,7 +98,8 @@ with sync_playwright() as p:
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "admin@kuncolim.test", "/admin")
-    check("admin opens admin workspace", page.get_by_role("heading", name="Admin workspace").is_visible())
+    check("admin opens admin workspace (Overview)",
+          page.url.rstrip("/").endswith("/admin") and page.get_by_role("heading", name="Overview").is_visible())
     page.goto(f"{BASE}/food")
     page.screenshot(path=f"{SHOTS}/phase2-food-signed-in.png")
     ctx.close()
@@ -105,8 +107,12 @@ with sync_playwright() as p:
     # 6. Open redirect attempt is neutralised.
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
-    login(page, "student@kuncolim.test", "//evil.example")
-    check("open redirect blocked", page.url.startswith(BASE) and page.url.endswith("/mart"))
+    for bad in ("//evil.example", "https://evil.example", "/%2F%2Fevil.example"):
+        login(page, "student@kuncolim.test", bad)
+        check(f"open redirect blocked ({bad})", page.url.startswith(BASE) and "evil" not in page.url)
+        page.goto(f"{BASE}/account")
+        page.click("text=Sign out")
+        page.wait_for_load_state("networkidle")
     ctx.close()
 
     browser.close()

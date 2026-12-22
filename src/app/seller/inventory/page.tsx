@@ -30,6 +30,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/seller
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">Inventory</h1>
       {saved ? (
         <p role="status" className="rounded-xl bg-action-soft px-4 py-3 text-sm">
           Saved <strong>{saved}</strong>.

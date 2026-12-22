@@ -35,6 +35,7 @@ def colour(page, selector, prop="backgroundColor"):
 
 
 # A tall test picture for the ad upload.
+os.makedirs(SHOTS, exist_ok=True)
 AD_PNG = os.path.join(SHOTS, "test-ad.png")
 img = Image.new("RGB", (400, 900), (255, 196, 40))
 for y in range(900):
