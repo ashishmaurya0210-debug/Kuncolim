@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PlusIcon } from "@/components/icons";
 import { useOptimistic, useTransition } from "react";
 import { setCartQuantityAction } from "@/modules/cart/actions";
 import { RestaurantConflictDialog } from "./conflict-dialog";
@@ -16,6 +17,9 @@ type Props = {
   quantity: number;
   maxQuantity: number | null;
 };
+
+const ADD_BUTTON =
+  "inline-flex min-h-10 items-center gap-1 rounded-lg border-[1.5px] border-action bg-white px-2.5 text-sm font-bold text-action hover:bg-action-soft disabled:opacity-60 md:min-h-11 md:gap-1.5 md:px-4 md:text-base";
 
 export function AddControl({
   productId,
@@ -39,10 +43,11 @@ export function AddControl({
     return (
       <Link
         href={customiseHref}
-        className="inline-flex min-h-10 items-center rounded-lg border border-action px-3 text-sm font-bold text-action"
+        className={ADD_BUTTON}
         aria-label={`Customise and add ${productName}`}
       >
-        Add +
+        Add
+        <PlusIcon className="size-4" />
       </Link>
     );
   }
@@ -59,7 +64,7 @@ export function AddControl({
     <div className="flex flex-col items-end gap-1">
       {optimisticQty > 0 && cartItemId ? (
         <div
-          className="flex min-h-10 items-center overflow-hidden rounded-lg bg-action text-action-foreground"
+          className="flex min-h-10 items-center overflow-hidden rounded-lg bg-action text-action-foreground md:min-h-11"
           aria-busy={stepPending}
         >
           <button
@@ -88,10 +93,17 @@ export function AddControl({
           type="button"
           onClick={() => cart.add({ productId })}
           disabled={cart.pending}
-          className="inline-flex min-h-10 items-center rounded-lg border border-action bg-white px-3 text-sm font-bold text-action disabled:opacity-60"
+          className={ADD_BUTTON}
           aria-label={`Add ${productName} to cart`}
         >
-          {cart.pending ? "Adding…" : "Add +"}
+          {cart.pending ? (
+            "Adding…"
+          ) : (
+            <>
+              Add
+              <PlusIcon className="size-4" />
+            </>
+          )}
         </button>
       )}
       {cart.error ? (

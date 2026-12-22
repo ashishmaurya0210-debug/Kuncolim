@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
+import { HeartIcon } from "@/components/icons";
 import { toggleSavedAction } from "@/modules/cart/actions";
 import { loginPathFor } from "@/lib/redirects";
 
@@ -31,11 +32,12 @@ export function SaveButton({
           if (r.status === "signed_out") router.push(loginPathFor(pathname));
         })
       }
-      className="grid size-9 place-items-center rounded-full bg-white/90 text-lg shadow-sm ring-1 ring-black/5"
+      className="grid size-10 place-items-center rounded-full hover:bg-surface"
     >
-      <span aria-hidden="true" className={optimistic ? "text-danger" : "text-muted"}>
-        {optimistic ? "♥" : "♡"}
-      </span>
+      <HeartIcon
+        filled={optimistic}
+        className={"size-6 " + (optimistic ? "text-[#e5243f]" : "text-[#7a7f7a]")}
+      />
     </button>
   );
 }

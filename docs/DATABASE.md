@@ -21,7 +21,7 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 | `departments`                         | market_id, name (Groceries, Fruit, Stationery, Healthcare), slug, sort                                                                                           |
 | `pilot_assignments`                   | market_id, department_id, seller_id, active — **partial unique (department) where active** enforces one active Mart seller                                       |
 | `categories`                          | market_id, seller_id or department_id, name, slug, sort (Mart sidebar subcategories)                                                                             |
-| `menu_tags`                           | market_id, name, slug, image (Pizza, Burgers, Veg…)                                                                                                              |
+| `menu_tags`                           | market_id, name, slug, illustration, image_url (Pizza, Burgers, Veg…)                                                                                            |
 | `products`                            | market_id, seller_id, category_id, name, description, pack_size, image_path, price_paise, barcode (unique per seller), is_popular, dietary (veg/non-veg), active |
 | `product_menu_tags`                   | product_id, menu_tag_id                                                                                                                                          |
 | `item_options` / `item_option_values` | sizes and extras with price deltas, min/max selections                                                                                                           |
@@ -33,7 +33,7 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 
 | Table                      | Purpose / key columns                                                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `drop_points`              | market_id, name (Main Gate, hostel gates), active                                                                                                                                          |
+| `drop_points`              | market_id, name, sort_order, active — **built** (Hostel Gate 1, Hostel Gate 2); shown in the header pickup selector                                                                        |
 | `run_schedules`            | seller_id, days_of_week, cutoff_time, delivery_start, delivery_end, min_value_paise, active                                                                                                |
 | `run_schedule_drop_points` | schedule_id, drop_point_id                                                                                                                                                                 |
 | `delivery_runs`            | market_id, seller_id, schedule_id, run_date (unique with schedule), cutoff_at, delivery_start_at, delivery_end_at, min_value_paise, confirmed_value_paise, status, decision, decided_by/at |
@@ -63,14 +63,14 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 
 ## Policy and offers
 
-| Table                | Purpose / key columns                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `policy_versions`    | market_id, kind (`food_advance`/`nonfood_advance`/`cancellation`), parameters jsonb, effective_from; immutable          |
-| `customer_events`    | user_id, suborder_id, kind (collected, free_cancel, late_cancel, verified_no_show), excluded flag                       |
-| `quality_snapshots`  | user_id, computed score, inputs, policy_version_id                                                                      |
-| `coupons`            | market_id, code, kind, value, max_discount, eligible categories/sellers, starts/ends, per-user limit, budget, funded_by |
-| `coupon_redemptions` | coupon_id, order_id, user_id, allocations per suborder, status                                                          |
-| `ad_campaigns`       | market_id, title, creative path, destination, screens, starts/ends, status                                              |
+| Table                | Purpose / key columns                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policy_versions`    | market_id, kind (`food_advance`/`nonfood_advance`/`cancellation`), parameters jsonb, effective_from; immutable                                                      |
+| `customer_events`    | user_id, suborder_id, kind (collected, free_cancel, late_cancel, verified_no_show), excluded flag                                                                   |
+| `quality_snapshots`  | user_id, computed score, inputs, policy_version_id                                                                                                                  |
+| `coupons`            | market_id, code, kind, value, max_discount, eligible categories/sellers, starts/ends, per-user limit, budget, funded_by                                             |
+| `coupon_redemptions` | coupon_id, order_id, user_id, allocations per suborder, status                                                                                                      |
+| `ads`                | **built**: market_id, placement (`mart`/`food`), title, subtitle, cta_label, link_path (internal only), image_url, active, starts/ends — admin-only writes, audited |
 
 ## Operations
 

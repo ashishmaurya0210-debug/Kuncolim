@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { CONTAINER } from "@/lib/layout";
 import { ViewCartBar } from "@/components/view-cart-bar";
 import { formatPaise } from "@/lib/money";
 import { MODE_HEADER } from "@/lib/mode";
@@ -9,6 +10,7 @@ import { getViewer, hasRole } from "@/modules/auth/session";
 import { initialsOf } from "@/modules/auth/types";
 import { getCart } from "@/modules/cart/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
+import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
 
 export const metadata: Metadata = {
   title: {
@@ -29,7 +31,11 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [market, viewer, h] = await Promise.all([getCurrentMarket(), getViewer(), headers()]);
   const mode = h.get(MODE_HEADER) === "food" ? "food" : "mart";
-  const cart = await getCart(hasRole(viewer, "student") ? (viewer?.id ?? null) : null);
+  const [cart, dropPoints] = await Promise.all([
+    getCart(hasRole(viewer, "student") ? (viewer?.id ?? null) : null),
+    market ? getDropPoints(market.id) : Promise.resolve([]),
+  ]);
+  const selectedDropPoint = await getSelectedDropPoint(dropPoints);
 
   return (
     <html lang="en" data-mode={mode} className="h-full antialiased">
@@ -44,8 +50,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           marketName={market?.name ?? null}
           initials={viewer ? initialsOf(viewer) : null}
           cartCount={cart.itemCount}
+          dropPoints={dropPoints}
+          selectedDropPointId={selectedDropPoint?.id ?? null}
         />
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-24 md:pb-8">
+        <main id="main" className={`${CONTAINER} flex-1 py-4 pb-24 md:py-5 md:pb-10`}>
           {children}
         </main>
         <ViewCartBar count={cart.itemCount} totalLabel={formatPaise(cart.totalPaise)} />

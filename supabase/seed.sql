@@ -23,3 +23,8 @@ values (
   )
 )
 on conflict (slug) do nothing;
+
+-- Pickup points shown in the header (admins can add more).
+insert into public.drop_points (market_id, name, sort_order)
+select id, v.name, v.ord from public.markets m, (values ('Hostel Gate 1', 1), ('Hostel Gate 2', 2)) v(name, ord)
+where m.slug = 'nit-goa' on conflict (market_id, name) do nothing;

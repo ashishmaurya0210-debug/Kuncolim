@@ -3,6 +3,7 @@ export type Department = {
   name: string;
   slug: string;
   illustration: string | null;
+  imageUrl: string | null;
   seller: SellerSummary | null;
 };
 
@@ -20,9 +21,15 @@ export type SellerSummary = {
   isOpen: boolean;
 };
 
-export type Category = { id: string; name: string; slug: string };
+export type Category = { id: string; name: string; slug: string; imageUrl: string | null };
 
-export type MenuTag = { id: string; name: string; slug: string; illustration: string | null };
+export type MenuTag = {
+  id: string;
+  name: string;
+  slug: string;
+  illustration: string | null;
+  imageUrl: string | null;
+};
 
 export type Product = {
   id: string;

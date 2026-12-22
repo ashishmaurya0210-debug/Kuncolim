@@ -2,19 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { MODE_LABELS, MODE_PATHS, modeFromPath, type ShopMode } from "@/lib/mode";
 import { workspaceFromPath } from "@/lib/workspace";
-import { BagIcon, CartIcon, FoodIcon, MapPinIcon, StoreIcon } from "@/components/icons";
+import { CONTAINER } from "@/lib/layout";
+import { CartIcon, FoodIcon, HeartIcon, ReceiptIcon, StoreIcon } from "@/components/icons";
+import { Logo } from "@/components/logo";
+import { HeaderSearch } from "@/components/header/header-search";
+import { PickupSelector } from "@/components/header/pickup-selector";
 
 type Props = {
   marketName: string | null;
   /** Initials of the signed-in user, or null when signed out. */
   initials: string | null;
   cartCount: number;
+  dropPoints: { id: string; name: string }[];
+  selectedDropPointId: string | null;
 };
 
 const modes: ShopMode[] = ["mart", "food"];
+
+const SOFT_BUTTON =
+  "grid size-10 place-items-center rounded-xl bg-header-soft text-header-soft-foreground md:size-[52px]";
 
 function AccountLink({ initials, dark }: { initials: string | null; dark?: boolean }) {
   return initials ? (
@@ -22,8 +31,10 @@ function AccountLink({ initials, dark }: { initials: string | null; dark?: boole
       href="/account"
       aria-label="Your account"
       className={
-        "grid size-11 place-items-center rounded-full text-sm font-bold ring-1 " +
-        (dark ? "bg-white/10 text-white ring-white/30" : "bg-white text-foreground ring-black/10")
+        "grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold md:size-[52px] md:text-base " +
+        (dark
+          ? "bg-white/10 text-white ring-1 ring-white/30"
+          : "bg-header-soft text-header-soft-foreground")
       }
     >
       {initials}
@@ -31,14 +42,20 @@ function AccountLink({ initials, dark }: { initials: string | null; dark?: boole
   ) : (
     <Link
       href="/login"
-      className="flex min-h-11 items-center rounded-xl bg-white px-3 text-sm font-semibold text-foreground ring-1 ring-black/10"
+      className="flex min-h-11 shrink-0 items-center rounded-xl bg-white px-3 text-sm font-semibold text-foreground ring-1 ring-black/10 md:min-h-[52px] md:px-5"
     >
       Sign in
     </Link>
   );
 }
 
-export function SiteHeader({ marketName, initials, cartCount }: Props) {
+export function SiteHeader({
+  marketName,
+  initials,
+  cartCount,
+  dropPoints,
+  selectedDropPointId,
+}: Props) {
   const pathname = usePathname();
   const workspace = workspaceFromPath(pathname);
   const mode = modeFromPath(pathname);
@@ -51,15 +68,11 @@ export function SiteHeader({ marketName, initials, cartCount }: Props) {
   // Seller and admin workspaces: plain dark header, no cart or shop tabs.
   if (workspace) {
     return (
-      <header className="sticky top-0 z-40 bg-[#172918] text-white shadow-sm">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4">
-          <Link
-            href={`/${workspace}`}
-            className="flex min-h-11 items-center gap-1.5 text-lg font-extrabold"
-          >
-            <BagIcon className="size-5" />
-            Kuncolim
-            <span className="ml-1 rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide">
+      <header data-workspace className="sticky top-0 z-40 bg-[#172918] text-white shadow-sm">
+        <div className={`${CONTAINER} flex h-16 items-center gap-3`}>
+          <Link href={`/${workspace}`} className="flex min-h-11 items-center gap-2">
+            <Logo size="sm" />
+            <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide">
               {workspace === "seller" ? "Seller" : "Admin"}
             </span>
           </Link>
@@ -74,32 +87,65 @@ export function SiteHeader({ marketName, initials, cartCount }: Props) {
     );
   }
 
+  const cartLabel = cartCount > 0 ? `Cart, ${cartCount} items` : "Cart";
+
   return (
-    <header className="sticky top-0 z-40 bg-background shadow-sm">
-      <div className="bg-header text-header-foreground">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3">
+    <>
+      <header className="sticky top-0 z-40 bg-header text-header-foreground shadow-sm">
+        <div
+          className={`${CONTAINER} flex flex-wrap items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:h-24 md:flex-nowrap md:gap-6 md:py-0`}
+        >
           <Link
             href={MODE_PATHS[mode]}
-            className="flex min-h-11 items-center gap-1.5 text-xl font-extrabold tracking-tight"
+            aria-label="Kuncolim home"
+            className="flex min-h-11 shrink-0 items-center"
           >
-            <BagIcon className="size-6" />
-            Kuncolim
+            <Logo />
           </Link>
 
           {marketName ? (
-            <span className="flex min-w-0 items-center gap-1 text-xs leading-tight">
-              <MapPinIcon className="size-4 shrink-0" />
-              <span className="truncate font-semibold">{marketName}</span>
-            </span>
+            <div className="flex min-w-0 shrink items-center md:gap-6">
+              <span
+                aria-hidden="true"
+                className="hidden h-12 w-px bg-current opacity-20 md:block"
+              />
+              <PickupSelector
+                marketName={marketName}
+                points={dropPoints}
+                selectedId={selectedDropPointId}
+              />
+            </div>
           ) : null}
 
-          <div className="ml-auto flex items-center gap-2">
+          {/* One search box: its own row on phones, centred in the bar on laptops. */}
+          <div className="order-last min-w-0 basis-full md:order-none md:mx-auto md:max-w-[700px] md:flex-1 md:basis-auto">
+            <Suspense>
+              <HeaderSearch />
+            </Suspense>
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0 md:gap-3">
+            <Link
+              href="/saved"
+              aria-label="Saved items"
+              className={`${SOFT_BUTTON} hidden md:grid`}
+            >
+              <HeartIcon className="size-6" />
+            </Link>
+            <Link
+              href="/orders"
+              aria-label="Your orders"
+              className={`${SOFT_BUTTON} hidden md:grid`}
+            >
+              <ReceiptIcon className="size-6" />
+            </Link>
             <Link
               href="/cart"
-              aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}
-              className="relative grid size-11 place-items-center rounded-xl bg-action text-action-foreground ring-1 ring-white/40"
+              aria-label={cartLabel}
+              className="relative flex size-10 items-center justify-center gap-2 rounded-xl bg-header-cta font-bold text-header-cta-foreground md:h-14 md:w-auto md:px-6 md:text-lg"
             >
-              <CartIcon className="size-5" />
+              <CartIcon className="size-5 md:size-6" />
+              <span className="hidden md:inline">Cart</span>
               {cartCount > 0 ? (
                 <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-white px-1 text-xs font-bold text-foreground ring-1 ring-black/10">
                   {cartCount > 99 ? "99+" : cartCount}
@@ -109,10 +155,10 @@ export function SiteHeader({ marketName, initials, cartCount }: Props) {
             <AccountLink initials={initials} />
           </div>
         </div>
-      </div>
+      </header>
 
-      <nav aria-label="Shopping mode" className="mx-auto w-full max-w-6xl px-4 py-2">
-        <div className="grid grid-cols-2 gap-2 md:max-w-md">
+      <nav aria-label="Shopping mode" className={`${CONTAINER} pt-3 md:pt-3.5`}>
+        <div className="grid grid-cols-2 gap-2.5 md:gap-3">
           {modes.map((m) => {
             const active = m === mode;
             const Icon = m === "mart" ? StoreIcon : FoodIcon;
@@ -122,19 +168,19 @@ export function SiteHeader({ marketName, initials, cartCount }: Props) {
                 href={MODE_PATHS[m]}
                 aria-current={active ? "page" : undefined}
                 className={
-                  "flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold " +
+                  "flex min-h-12 items-center justify-center gap-2.5 rounded-xl text-base font-semibold md:min-h-[60px] md:text-lg " +
                   (active
                     ? "bg-tab-active text-tab-active-foreground shadow-sm"
-                    : "bg-surface text-foreground")
+                    : "border border-black/5 bg-tab-inactive text-foreground hover:bg-[#eeeeee]")
                 }
               >
-                <Icon className="size-4" />
+                <Icon className="size-5 md:size-6" />
                 {MODE_LABELS[m]}
               </Link>
             );
           })}
         </div>
       </nav>
-    </header>
+    </>
   );
 }

@@ -29,6 +29,18 @@ def login(page, email, next_path=None):
     page.wait_for_load_state("networkidle")
 
 
+def empty_cart(page):
+    """Start from an empty cart using the cart page itself (no database access needed)."""
+    page.goto(f"{BASE}/cart")
+    for _ in range(20):
+        remove = page.get_by_role("button", name=re.compile(r"^Remove (?!one )"))
+        if remove.count() == 0:
+            return
+        with page.expect_response(lambda r: r.request.method == "POST"):
+            remove.first.click()
+        page.wait_for_load_state("networkidle")
+
+
 def grid_names(page):
     return [t.strip() for t in page.locator("ul.grid article h3").all_inner_texts()]
 
@@ -36,7 +48,7 @@ def grid_names(page):
 def header_bg(page):
     """Colour of the coloured header bar and of the active mode tab."""
     return page.evaluate(
-        "[getComputedStyle(document.querySelector('header > div')).backgroundColor,"
+        "[getComputedStyle(document.querySelector('header')).backgroundColor,"
         " getComputedStyle(document.querySelector('nav[aria-label=\"Shopping mode\"] [aria-current=page]')).backgroundColor]")
 
 
@@ -123,6 +135,8 @@ with sync_playwright() as p:
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "student@kuncolim.test", "/mart/groceries")
+    empty_cart(page)
+    page.goto(f"{BASE}/mart/groceries")
     page.get_by_role("button", name="Add Classic Salted Chips to cart").click()
     expect(page.get_by_role("button", name="Add one more Classic Salted Chips")).to_be_visible()
     page.goto(f"{BASE}/food/crust-and-co")

@@ -23,11 +23,19 @@
 - Unit tests: 30 passed. Lint, typecheck, format, `next build`, `cf:build` pass.
 - Browser (`tests/e2e/phase3_catalogue.py`) in the Workers runtime: **41/41** — brief tests 13, 14, 15, 16, 20, 21; out-of-stock visible to students (seller save 1.2 s, target < 5 s).
 
+## Storefront redesign (22 Dec, same PR)
+
+- New header: K-bag logo, NIT Goa + pickup point dropdown (Hostel Gate 1/2), search bar (Mart: current shop; Food: dishes and restaurants), Saved, Orders, Cart, initials. Phone: search on its own row.
+- Wide Mart / Food Court tabs; department row with green underline; light-green shop card (run figures appear in Phase 4); Categories card; new product cards; Food Court circles and restaurant cards.
+- Ads: `ads` table + `ad-images` bucket, admin screen `/admin/ads` (add with picture, on/off, delete, dates in India time, internal links only, audited). Sponsored column on laptops only.
+- `/orders` page (empty until checkout).
+- Checks: `tests/e2e/storefront.py` 31/31, `tests/e2e/phase3_catalogue.py` 41/41 (Workers runtime); 36 unit tests; lint, typecheck, format, `next build`, `cf:build`. `tests/db/storefront_rls.sql` waits for the owner to approve running it in Supabase.
+
 ## Phase 3 — known gaps
 
 - Seller editor for sizes and extras not built (options are seeded); planned with Phase 5 seller tools.
 - Invite emails need `SUPABASE_SECRET_KEY` on the server and SMTP.
-- Search is on each page, not yet in the header.
+- Admin screens for category, department and shop pictures and for pickup points are not built yet (data can be set in Supabase).
 - Sponsored area is Phase 7; removing unavailable items from placed orders is Phase 5.
 
 ## Owner steps (current)

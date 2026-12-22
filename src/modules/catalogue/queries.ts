@@ -62,7 +62,7 @@ export async function getDepartments(marketId: string): Promise<Department[]> {
   const { data, error } = await supabase
     .from("departments")
     .select(
-      `id, name, slug, illustration, department_assignments(active, sellers(${SELLER_COLUMNS}, status))`,
+      `id, name, slug, illustration, image_url, department_assignments(active, sellers(${SELLER_COLUMNS}, status))`,
     )
     .eq("market_id", marketId)
     .order("sort_order");
@@ -75,6 +75,7 @@ export async function getDepartments(marketId: string): Promise<Department[]> {
       name: d.name as string,
       slug: d.slug as string,
       illustration: (d.illustration as string) ?? null,
+      imageUrl: (d.image_url as string) ?? null,
       seller: seller && seller.status === "active" ? toSeller(seller) : null,
     };
   });
@@ -84,11 +85,16 @@ export async function getSellerCategories(sellerId: string): Promise<Category[]>
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("categories")
-    .select("id, name, slug")
+    .select("id, name, slug, image_url")
     .eq("seller_id", sellerId)
     .order("sort_order");
   if (error) throw error;
-  return (data ?? []) as Category[];
+  return (data ?? []).map((c: Row) => ({
+    id: c.id as string,
+    name: c.name as string,
+    slug: c.slug as string,
+    imageUrl: (c.image_url as string) ?? null,
+  }));
 }
 
 /** Active products of one seller that shoppers may see (RLS hides the rest). */
@@ -108,25 +114,39 @@ export async function getMenuTags(marketId: string): Promise<MenuTag[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("menu_tags")
-    .select("id, name, slug, illustration")
+    .select("id, name, slug, illustration, image_url")
     .eq("market_id", marketId)
     .order("sort_order");
   if (error) throw error;
-  return (data ?? []) as MenuTag[];
+  return (data ?? []).map((t: Row) => ({
+    id: t.id as string,
+    name: t.name as string,
+    slug: t.slug as string,
+    illustration: (t.illustration as string) ?? null,
+    imageUrl: (t.image_url as string) ?? null,
+  }));
 }
 
-export type RestaurantListing = SellerSummary & { matchingDishes: string[] };
+export type RestaurantListing = SellerSummary & {
+  matchingDishes: string[];
+  /** Names of the menu tags this restaurant serves, in tag order ("Pizza · Burgers"). */
+  tagNames: string[];
+};
 
-/** Restaurants; with a tag, only those offering a matching dish (brief §05). */
+/**
+ * Restaurants; with a tag, only those offering a matching dish (brief §05).
+ * With a search, only those whose name or a dish name matches.
+ */
 export async function getRestaurants(
   marketId: string,
   tagSlug: string | null,
+  query = "",
 ): Promise<RestaurantListing[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("sellers")
     .select(
-      `${SELLER_COLUMNS}, products(name, active, sort_order, product_menu_tags(menu_tags(slug)))`,
+      `${SELLER_COLUMNS}, products(name, active, sort_order, product_menu_tags(menu_tags(slug, name, sort_order)))`,
     )
     .eq("market_id", marketId)
     .eq("kind", "restaurant")
@@ -137,16 +157,27 @@ export async function getRestaurants(
       const products = ((r.products as Row[]) ?? [])
         .filter((p) => p.active)
         .sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
-      const matching = tagSlug
-        ? products.filter((p) =>
-            ((p.product_menu_tags as Row[]) ?? []).some(
-              (t) => one(t.menu_tags as Row | Row[] | null)?.slug === tagSlug,
-            ),
-          )
-        : products;
-      return { ...toSeller(r), matchingDishes: matching.map((p) => p.name as string) };
+      const tagsOf = (p: Row) =>
+        ((p.product_menu_tags as Row[]) ?? [])
+          .map((t) => one(t.menu_tags as Row | Row[] | null))
+          .filter((t): t is Row => Boolean(t));
+      const q = query.trim().toLowerCase();
+      const nameMatches = q !== "" && String(r.name).toLowerCase().includes(q);
+      const matching = products.filter(
+        (p) =>
+          (!tagSlug || tagsOf(p).some((t) => t.slug === tagSlug)) &&
+          (!q || nameMatches || String(p.name).toLowerCase().includes(q)),
+      );
+      const tagMap = new Map<string, number>();
+      products.flatMap(tagsOf).forEach((t) => tagMap.set(t.name as string, Number(t.sort_order)));
+      const tagNames = [...tagMap.entries()].sort((a, b) => a[1] - b[1]).map(([n]) => n);
+      return {
+        ...toSeller(r),
+        matchingDishes: matching.map((p) => p.name as string),
+        tagNames,
+      };
     })
-    .filter((r) => !tagSlug || r.matchingDishes.length > 0);
+    .filter((r) => (!tagSlug && !query.trim()) || r.matchingDishes.length > 0);
 }
 
 export async function getSellerBySlug(

@@ -23,6 +23,10 @@
 | D17 | Student sign-up accepts only student-format `nitgoa.ac.in` addresses (e.g. `24eee1007@nitgoa.ac.in`, case-insensitive). Faculty-style addresses are refused. Resolves P1.          |
 | D18 | Verification and invite emails go through Brevo SMTP (free tier, 300/day), configured in Supabase Auth.                                                                            |
 | D19 | The owner has one account (admin + student roles).                                                                                                                                 |
+| D20 | Storefront follows the owner's 22 Dec design: K-bag logo (black/yellow on Mart, white/red on Food Court), search in the header, pickup selector, categories card, wide layout.     |
+| D21 | Pickup points shown in the header are data: Hostel Gate 1 and Hostel Gate 2 for NIT Goa. The choice is remembered on the device.                                                   |
+| D22 | Ads: admins add them on /admin/ads and turn them on or off. A "Sponsored" column shows on the right of Mart or Food Court, laptops only, and only while an ad is on.               |
+| D23 | Category, department and shop pictures are admin-managed slots; until filled, the item illustration or a plain tile shows.                                                         |
 
 ## Engineering choices
 

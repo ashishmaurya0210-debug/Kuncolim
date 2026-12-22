@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Exceptions, orders, money, coupons, ads and audit arrive in later phases.
+// Exceptions, orders, money, coupons and audit arrive in later phases.
 const items = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/sellers", label: "Sellers" },
+  { href: "/admin/ads", label: "Ads" },
 ];
 
 /** Side menu on laptops, horizontal tabs on phones. */

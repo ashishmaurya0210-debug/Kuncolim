@@ -1,10 +1,10 @@
 # Testing
 
-| Layer          | Where                  | How to run                                                                                                                                                                                               |
-| -------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit           | `tests/unit/*.test.ts` | `npm test` (also in CI)                                                                                                                                                                                  |
-| Database / RLS | `tests/db/*.sql`       | Paste into the Supabase SQL editor for `kuncolim-dev`. Each file runs in a transaction, raises on the first failure and rolls back.                                                                      |
-| Browser        | `tests/e2e/*.py`       | Start the app (`npm run preview` or `npm run dev`), then `TEST_ACCOUNT_PASSWORD=… python3 tests/e2e/phase3_catalogue.py http://127.0.0.1:8787` (Python Playwright; optional `CHROME_PATH`, `SHOTS_DIR`). |
+| Layer          | Where                  | How to run                                                                                                                                                                                                                                      |
+| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit           | `tests/unit/*.test.ts` | `npm test` (also in CI)                                                                                                                                                                                                                         |
+| Database / RLS | `tests/db/*.sql`       | Paste into the Supabase SQL editor for `kuncolim-dev`. Each file runs in a transaction, raises on the first failure and rolls back.                                                                                                             |
+| Browser        | `tests/e2e/*.py`       | Start the app (`npm run preview` or `npm run dev`), then `TEST_ACCOUNT_PASSWORD=… python3 tests/e2e/phase3_catalogue.py http://127.0.0.1:8787` and `tests/e2e/storefront.py` (Python Playwright + Pillow; optional `CHROME_PATH`, `SHOTS_DIR`). |
 
 ## Dev test accounts (kuncolim-dev only)
 
