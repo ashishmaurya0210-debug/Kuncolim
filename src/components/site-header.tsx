@@ -22,6 +22,9 @@ type Props = {
 
 const modes: ShopMode[] = ["mart", "food"];
 
+/** Pages that show the Mart / Food Court switch. */
+const SHOPPING_PATH = /^\/(mart|food)(\/|$)/;
+
 const SOFT_BUTTON =
   "grid size-10 place-items-center rounded-xl bg-header-soft text-header-soft-foreground md:size-[52px]";
 
@@ -59,6 +62,9 @@ export function SiteHeader({
   const pathname = usePathname();
   const workspace = workspaceFromPath(pathname);
   const mode = modeFromPath(pathname);
+  // Mart / Food Court tabs belong to the shopping pages only, not to sign-in,
+  // account, cart, orders or saved items.
+  const showModeTabs = SHOPPING_PATH.test(pathname);
 
   // Theme the whole document (header, tabs, actions) from the current mode.
   useEffect(() => {
@@ -157,30 +163,32 @@ export function SiteHeader({
         </div>
       </header>
 
-      <nav aria-label="Shopping mode" className={`${CONTAINER} pt-3 md:pt-3.5`}>
-        <div className="grid grid-cols-2 gap-2.5 md:gap-3">
-          {modes.map((m) => {
-            const active = m === mode;
-            const Icon = m === "mart" ? StoreIcon : FoodIcon;
-            return (
-              <Link
-                key={m}
-                href={MODE_PATHS[m]}
-                aria-current={active ? "page" : undefined}
-                className={
-                  "flex min-h-12 items-center justify-center gap-2.5 rounded-xl text-base font-semibold md:min-h-[60px] md:text-lg " +
-                  (active
-                    ? "bg-tab-active text-tab-active-foreground shadow-sm"
-                    : "border border-black/5 bg-tab-inactive text-foreground hover:bg-[#eeeeee]")
-                }
-              >
-                <Icon className="size-5 md:size-6" />
-                {MODE_LABELS[m]}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      {showModeTabs ? (
+        <nav aria-label="Shopping mode" className={`${CONTAINER} pt-3 md:pt-3.5`}>
+          <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+            {modes.map((m) => {
+              const active = m === mode;
+              const Icon = m === "mart" ? StoreIcon : FoodIcon;
+              return (
+                <Link
+                  key={m}
+                  href={MODE_PATHS[m]}
+                  aria-current={active ? "page" : undefined}
+                  className={
+                    "flex min-h-12 items-center justify-center gap-2.5 rounded-xl text-base font-semibold md:min-h-[60px] md:text-lg " +
+                    (active
+                      ? "bg-tab-active text-tab-active-foreground shadow-sm"
+                      : "border border-black/5 bg-tab-inactive text-foreground hover:bg-[#eeeeee]")
+                  }
+                >
+                  <Icon className="size-5 md:size-6" />
+                  {MODE_LABELS[m]}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
     </>
   );
 }
