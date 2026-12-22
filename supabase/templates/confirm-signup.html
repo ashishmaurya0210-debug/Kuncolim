@@ -1,0 +1,24 @@
+<!-- Supabase → Authentication → Emails → Templates → "Confirm sign up"
+     Subject: Confirm your Kuncolim account
+     The link uses token_hash so it works on any device, not only the browser that signed up. -->
+<div style="margin:0;padding:24px;background:#f6f6f6;font-family:Arial,Helvetica,sans-serif;color:#172918">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden">
+    <div style="background:#ffdc32;padding:18px 24px;font-size:22px;font-weight:800">Kuncolim</div>
+    <div style="padding:24px">
+      <h1 style="margin:0 0 12px;font-size:20px">Confirm your email</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.5">
+        Tap the button to confirm <strong>{{ .Email }}</strong> and start ordering from Cuncolim
+        market shops.
+      </p>
+      <p style="margin:0 0 24px">
+        <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/mart"
+           style="display:inline-block;background:#0b7522;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px">
+          Confirm my email
+        </a>
+      </p>
+      <p style="margin:0;font-size:13px;color:#4b5563;line-height:1.5">
+        If you did not sign up for Kuncolim, you can ignore this email.
+      </p>
+    </div>
+  </div>
+</div>
