@@ -202,6 +202,18 @@ with sync_playwright() as p:
         anon.goto(f"{BASE}{path}")
         hidden.append(anon.get_by_role("navigation", name="Shopping mode").count() == 0)
     check("Mode tabs hidden on sign-in, sign-up and forgot password", all(hidden))
+    # Small phones (iPhone SE 375 px, 320 px): logo, pickup, cart and sign-in stay on one row.
+    one_row = []
+    for w in (320, 375):
+        small = browser.new_context(viewport={"width": w, "height": 667}, is_mobile=True, has_touch=True).new_page()
+        small.goto(f"{BASE}/mart/groceries")
+        one_row.append(small.evaluate(
+            "(()=>{const a=document.querySelector('header a[aria-label=\"Kuncolim home\"]').getBoundingClientRect();"
+            "const c=document.querySelector('header a[href=\"/cart\"]').getBoundingClientRect();"
+            "const p=document.querySelector('header button[aria-haspopup]').getBoundingClientRect();"
+            "return Math.abs((a.top+a.height/2)-(c.top+c.height/2))<8 && p.right<=c.left})()"))
+        small.close()
+    check("Phone header stays on one row at 320 and 375 px", all(one_row))
     anon.goto(f"{BASE}/mart/groceries")
     check("Signed-out header shows Sign in and gates", anon.get_by_role("link", name="Sign in").is_visible()
           and "Hostel Gate 1" in anon.locator("header").inner_text())
