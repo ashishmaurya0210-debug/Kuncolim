@@ -18,6 +18,9 @@ CHROME = os.environ.get("CHROME_PATH")
 os.makedirs(SHOTS, exist_ok=True)
 results = []
 placed_orders = []  # (context, order url)
+FALLBACK_GROUP = "If this delivery doesn’t reach its minimum"
+MOVE = "Move my order once to the shop’s next delivery"
+CANCEL = "Cancel this part (not counted against me)"
 
 # Records every string drawn on a canvas, so the receipt image can be checked for the PIN.
 RECORD_CANVAS = """
@@ -72,9 +75,9 @@ def run_total(page, dept="groceries"):
     return float(m.group(1).replace(",", "")) if m else None
 
 
-def place(page, fallback="Move to the next run"):
+def place(page, fallback=MOVE):
     page.goto(f"{BASE}/checkout")
-    for group in page.get_by_role("group", name="If this run can’t go ahead").all():
+    for group in page.get_by_role("group", name=FALLBACK_GROUP).all():
         group.get_by_label(fallback).check()
     page.get_by_role("button", name="Place order").click()
     page.wait_for_url(re.compile(r"/orders/[0-9a-f-]{36}"), timeout=30000)
@@ -176,8 +179,8 @@ with sync_playwright() as p:
     s1.get_by_role("button", name="Place order").click()
     check("Fallback must be chosen", s1.get_by_role("alert").filter(has_text="cannot deliver").is_visible())
 
-    for group in s1.get_by_role("group", name="If this run can’t go ahead").all():
-        group.get_by_label("Move to the next run").check()
+    for group in s1.get_by_role("group", name=FALLBACK_GROUP).all():
+        group.get_by_label(MOVE).check()
     s1.get_by_role("button", name="Place order").click()
     s1.wait_for_url(re.compile(r"/orders/[0-9a-f-]{36}"), timeout=30000)
     s1.wait_for_load_state("networkidle")
@@ -255,7 +258,7 @@ with sync_playwright() as p:
     seller.goto(f"{BASE}/seller")
     seller.wait_for_url(re.compile("/seller/orders"))
     seller_text = seller.locator("main").inner_text()
-    check("Seller home opens Orders", "Orders by run" in seller_text)
+    check("Seller home opens Orders", "Deliveries" in seller_text)
     check("Seller sees the student's order code", code1 in seller_text)
     check("Seller sees cash to collect", "Collect in cash" in seller_text)
     check("Seller page never shows the PIN", re.search(rf"\b{pin1}\b", seller_text) is None and "Show pickup PIN" not in seller_text)
@@ -287,8 +290,8 @@ with sync_playwright() as p:
         empty_cart(pg)
         add(pg, "/mart/groceries", "Glucose Biscuits")
         pg.goto(f"{BASE}/checkout")
-        for group in pg.get_by_role("group", name="If this run can’t go ahead").all():
-            group.get_by_label("Cancel this part").check()
+        for group in pg.get_by_role("group", name=FALLBACK_GROUP).all():
+            group.get_by_label(CANCEL).check()
     # Both tap Place order at the same moment.
     clicks = [a.get_by_role("button", name="Place order"), b.get_by_role("button", name="Place order")]
     clicks[0].click(no_wait_after=True)
@@ -375,17 +378,23 @@ with sync_playwright() as p:
     s1.wait_for_load_state("networkidle")
     pickup_btn.click()
     check("Renamed pickup point shows to shoppers", s1.get_by_text("Hostel Gate 2 (back)").first.is_visible())
+    # A point that open orders still use cannot be switched off (Phase 5). The test's own open
+    # orders use Hostel Gate 1; if the switch ever goes through, put it back on at once.
     admin.goto(f"{BASE}/admin/pickup-points")
-    admin.get_by_role("switch", name="Hostel Gate 2 (back): on").click()
-    expect(admin.get_by_role("switch", name="Hostel Gate 2 (back): off")).to_be_visible(timeout=15000)
-    s1.goto(f"{BASE}/mart/groceries")
-    s1.wait_for_load_state("networkidle")
-    if pickup_btn.count():
-        pickup_btn.click()
-    check("Switched-off point hidden from students",
-          "Hostel Gate 2" not in s1.locator("header").inner_text())
-    admin.get_by_role("switch", name="Hostel Gate 2 (back): off").click()
-    expect(admin.get_by_role("switch", name="Hostel Gate 2 (back): on")).to_be_visible(timeout=15000)
+    admin.wait_for_load_state("networkidle")
+    admin.get_by_role("switch", name="Hostel Gate 1: on").click()
+    refused = admin.get_by_role("status").filter(has_text="still use this pickup point")
+    try:
+        refused.wait_for(timeout=15000)
+        blocked = True
+    except Exception:
+        blocked = False
+    gate1_off = admin.get_by_role("switch", name="Hostel Gate 1: off")
+    if gate1_off.count():
+        blocked = False
+        gate1_off.click()
+        expect(admin.get_by_role("switch", name="Hostel Gate 1: on")).to_be_visible(timeout=15000)
+    check("A pickup point that open orders use cannot be switched off", blocked)
     gate2 = admin.get_by_label("Name of Hostel Gate 2 (back)", exact=True)
     gate2.fill("Hostel Gate 2")
     gate2.locator("xpath=ancestor::form").get_by_role("button", name="Rename").click()

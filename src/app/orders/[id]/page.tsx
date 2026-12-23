@@ -6,22 +6,83 @@ import { z } from "zod";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
+import { CANCEL_KIND_LABELS, type SuborderOptions } from "@/modules/fulfilment/logic";
 import { getCurrentMarket } from "@/modules/markets/queries";
-import { getMyOrder } from "@/modules/orders/queries";
+import {
+  closeDueRuns,
+  getMyOrder,
+  getMyOrderOptions,
+  type SuborderView,
+} from "@/modules/orders/queries";
 import { STATUS_LABELS } from "@/modules/orders/receipt";
 import { dayLabel, formatClock, formatWindow } from "@/modules/runs/logic";
-import { CancelPart, DownloadReceipt, PinReveal } from "./receipt-actions";
+import { PartActions, type PartActionsProps } from "./order-actions";
+import { DownloadReceipt, PinReveal } from "./receipt-actions";
 
 export const metadata: Metadata = { title: "Order" };
 
 const ACTIVE = new Set(["confirmed", "approved", "ready"]);
+
+function at(date: Date | null, now: Date, tz: string): string {
+  if (!date) return "";
+  const day = dayLabel(date, now, tz);
+  return `${formatClock(date, tz)}${day === "Tomorrow" ? " tomorrow" : day ? ` on ${day}` : ""}`;
+}
+
+/** One line about what happened to this part, for its student. */
+function statusNote(s: SuborderView, now: Date, tz: string): string | null {
+  if (s.status === "cancelled") {
+    const label = s.cancelKind ? CANCEL_KIND_LABELS[s.cancelKind] : "Cancelled";
+    return s.cancelKind === "no_fault" && s.cancelReason
+      ? `${label}: ${s.cancelReason}.`
+      : `${label}.`;
+  }
+  if (s.status === "no_show")
+    return "Not collected. The shop reported it and the Kuncolim team checked.";
+  if (s.status === "collected")
+    return s.collectedAt ? `Collected at ${at(s.collectedAt, now, tz)}.` : null;
+  if (s.status === "ready") return `The shop is at ${s.dropPointName}. Show your code and PIN.`;
+  if (s.status === "approved") return "The shop accepted this order and is packing it.";
+  if (s.runStatus === "awaiting_decision")
+    return "Orders are closed. Waiting for the shop to confirm the delivery.";
+  return null;
+}
+
+function toActions(s: SuborderView, o: SuborderOptions, now: Date, tz: string): PartActionsProps {
+  const rs = o.cantCollect.reschedule;
+  return {
+    suborderId: s.id,
+    shopName: s.seller.name,
+    code: s.code,
+    dropPointName: s.dropPointName,
+    freeUntil: at(o.freeCancelUntil, now, tz),
+    orderBy: at(o.cutoffAt, now, tz),
+    cancel: o.cancel,
+    cantCollect: {
+      allowed: o.cantCollect.allowed,
+      cancelKind: o.cantCollect.cancelKind,
+      reschedule: rs.available
+        ? {
+            available: true,
+            runId: rs.runId,
+            label: `${dayLabel(rs.deliveryStartAt, now, tz) || "Today"} ${formatWindow(rs.deliveryStartAt, rs.deliveryEndAt, tz)}`,
+          }
+        : rs,
+    },
+  };
+}
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
   await connection();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const viewer = await requireViewer(`/orders/${id}`);
   if (!z.uuid().safeParse(id).success) notFound();
-  const [order, market] = await Promise.all([getMyOrder(viewer.id, id), getCurrentMarket()]);
+  await closeDueRuns();
+  const [order, options, market] = await Promise.all([
+    getMyOrder(viewer.id, id),
+    getMyOrderOptions(id),
+    getCurrentMarket(),
+  ]);
   if (!order) notFound();
   const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
@@ -47,9 +108,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
 
       {order.suborders.map((s) => {
         const active = ACTIVE.has(s.status);
-        const cutoffDay = dayLabel(s.cutoffAt, now, tz);
-        const canCancel = s.status === "confirmed" && s.cutoffAt.getTime() > now.getTime();
+        const o = options[s.id];
         const when = `${dayLabel(s.deliveryStartAt, now, tz) || "Today"} ${formatWindow(s.deliveryStartAt, s.deliveryEndAt, tz)}`;
+        const note = statusNote(s, now, tz);
         return (
           <section
             key={s.id}
@@ -73,13 +134,40 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
               </span>
             </header>
 
+            {note || s.rescheduled || s.movedByShopIntoThisRun || s.removedItems.length ? (
+              <div className="space-y-1 border-b border-line px-4 py-3 text-sm">
+                {note ? <p>{note}</p> : null}
+                {s.movedByShopIntoThisRun && active ? (
+                  <p>
+                    The shop moved this order here because the earlier delivery didn&rsquo;t reach
+                    its minimum. You have a new PIN.
+                    {o?.cancel.kind === "no_fault"
+                      ? ` You can cancel without it counting against you until ${at(s.cutoffAt, now, tz)}.`
+                      : ""}
+                  </p>
+                ) : null}
+                {s.rescheduled && active ? (
+                  <p>You rescheduled this order (allowed once). Your PIN changed.</p>
+                ) : null}
+                {s.removedItems.length ? (
+                  <p>
+                    The shop couldn&rsquo;t supply {s.removedItems.join(", ")}. It was removed and
+                    the total below is revised.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="grid gap-4 px-4 py-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted">Order code</p>
                 <p className="text-2xl font-extrabold tabular-nums">{s.code}</p>
                 {active ? (
-                  <div className="mt-2">
+                  <div className="mt-2 space-y-1">
                     <PinReveal suborderId={s.id} />
+                    <p className="text-xs text-muted">
+                      The PIN works until midnight on the delivery day.
+                    </p>
                   </div>
                 ) : null}
               </div>
@@ -89,8 +177,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                 <p>{when}</p>
                 <p className="text-muted">
                   {s.fallback === "move"
-                    ? "If this run can't go ahead: move to the next run"
-                    : "If this run can't go ahead: cancel this part"}
+                    ? "If the delivery misses its minimum: move once to the next delivery"
+                    : "If the delivery misses its minimum: cancel this part (not counted against you)"}
                 </p>
               </div>
             </div>
@@ -121,9 +209,17 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                 <dd>{formatPaise(s.advancePaise)}</dd>
               </div>
               <div className="flex justify-between font-bold">
-                <dt>Due at pickup (cash)</dt>
-                <dd>{s.status === "cancelled" ? formatPaise(0) : formatPaise(s.codPaise)}</dd>
+                <dt>
+                  {s.status === "collected" ? "Paid at pickup (cash)" : "Due at pickup (cash)"}
+                </dt>
+                <dd>{formatPaise(active || s.status === "collected" ? s.codPaise : 0)}</dd>
               </div>
+              {active && o?.cancel.allowed && o.cancel.kind === "free" ? (
+                <p className="pt-1 text-xs text-muted">
+                  Free to cancel until {at(o.freeCancelUntil, now, tz)}. After that, until the
+                  order-by time ({at(o.cutoffAt, now, tz)}), a cancellation is recorded as late.
+                </p>
+              ) : null}
             </dl>
 
             <footer className="flex flex-wrap items-start justify-between gap-2 border-t border-line px-4 py-3">
@@ -146,18 +242,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                   })),
                   netPaise: s.netPaise,
                   advancePaise: s.advancePaise,
-                  codPaise: s.status === "cancelled" ? 0 : s.codPaise,
+                  codPaise: active || s.status === "collected" ? s.codPaise : 0,
                 }}
               />
-              {canCancel ? (
-                <div className="text-right">
-                  <CancelPart suborderId={s.id} shopName={s.seller.name} />
-                  <p className="text-xs text-muted">
-                    Free until {formatClock(s.cutoffAt, tz)}
-                    {cutoffDay === "Tomorrow" ? " tomorrow" : cutoffDay ? ` on ${cutoffDay}` : ""}
-                  </p>
-                </div>
-              ) : null}
+              {active && o ? <PartActions {...toActions(s, o, now, tz)} /> : null}
             </footer>
           </section>
         );

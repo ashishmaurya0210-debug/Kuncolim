@@ -100,29 +100,3 @@ export async function saveDropPointAction(input: {
   revalidatePath("/", "layout");
   return { ok: true };
 }
-
-const settingsSchema = z.object({
-  bookingDays: z.coerce.number().int().min(0).max(14),
-  minCutoffGapMinutes: z.coerce.number().int().min(0).max(480),
-});
-
-export async function saveDeliverySettingsAction(input: {
-  bookingDays: string;
-  minCutoffGapMinutes: string;
-}): Promise<SimpleResult> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, message: "Only admins can change delivery settings." };
-  const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { ok: false, message: "Booking window must be 0–14 days and the gap 0–480 minutes." };
-  }
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("admin_set_delivery_settings", {
-    p_market_id: admin.marketId,
-    p_booking_days: parsed.data.bookingDays,
-    p_min_cutoff_gap_minutes: parsed.data.minCutoffGapMinutes,
-  });
-  if (error) return { ok: false, message: friendly(error.message, error.code) };
-  revalidatePath("/", "layout");
-  return { ok: true };
-}

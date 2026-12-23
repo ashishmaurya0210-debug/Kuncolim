@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { type CancelKind, parseOptions, type SuborderOptions } from "@/modules/fulfilment/logic";
 
 type Row = Record<string, unknown>;
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Row | null;
@@ -33,7 +34,24 @@ export type SuborderView = {
   advancePaise: number;
   codPaise: number;
   cancelledAt: Date | null;
+  /** Student-facing only: never rendered on seller screens (R12.2). */
+  cancelKind: CancelKind | null;
+  cancelReason: string | null;
+  freeCancelUntil: Date | null;
+  runId: string;
+  runStatus: string;
+  /** The student rescheduled this order (once only). */
+  rescheduled: boolean;
+  /** The shop moved this order into its current run (Move decision). */
+  movedByShopIntoThisRun: boolean;
+  carriedOver: "moved" | "rescheduled" | null;
+  changedByShop: boolean;
+  readyAt: Date | null;
+  collectedAt: Date | null;
+  noShowReportedAt: Date | null;
+  noShowVerdict: "confirmed" | "rejected" | null;
   items: OrderItemView[];
+  removedItems: string[];
 };
 
 export type OrderView = {
@@ -46,8 +64,10 @@ export type OrderView = {
   suborders: SuborderView[];
 };
 
-const SUBORDER_COLUMNS =
-  "id, code, status, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, sellers(id, name, illustration), drop_points(name), delivery_runs(cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
+export const SUBORDER_COLUMNS =
+  "id, code, status, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, cancel_kind, cancel_reason, free_cancel_until, run_id, rescheduled_at, seller_moved_at, seller_moved_into_run_id, changed_by_shop_at, ready_at, collected_at, no_show_reported_at, no_show_verdict, sellers(id, name, illustration), drop_points(name), delivery_runs(status, cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
+
+const date = (v: unknown) => (v ? new Date(v as string) : null);
 
 export function toSuborder(s: Row): SuborderView {
   const seller = one(s.sellers)!;
@@ -71,7 +91,32 @@ export function toSuborder(s: Row): SuborderView {
     netPaise: Number(s.net_paise),
     advancePaise: Number(s.advance_paise),
     codPaise: Number(s.cod_paise),
-    cancelledAt: s.cancelled_at ? new Date(s.cancelled_at as string) : null,
+    cancelledAt: date(s.cancelled_at),
+    cancelKind: (s.cancel_kind as CancelKind) ?? null,
+    cancelReason: (s.cancel_reason as string) ?? null,
+    freeCancelUntil: date(s.free_cancel_until),
+    runId: s.run_id as string,
+    runStatus: (run.status as string) ?? "open",
+    rescheduled: Boolean(s.rescheduled_at),
+    movedByShopIntoThisRun: Boolean(
+      s.seller_moved_into_run_id && s.seller_moved_into_run_id === s.run_id,
+    ),
+    // The latest change wins: a student reschedule after a shop move (or the reverse).
+    carriedOver:
+      s.rescheduled_at &&
+      (!s.seller_moved_at || String(s.rescheduled_at) > String(s.seller_moved_at))
+        ? "rescheduled"
+        : s.seller_moved_at
+          ? "moved"
+          : null,
+    changedByShop: Boolean(s.changed_by_shop_at),
+    readyAt: date(s.ready_at),
+    collectedAt: date(s.collected_at),
+    noShowReportedAt: date(s.no_show_reported_at),
+    noShowVerdict: (s.no_show_verdict as "confirmed" | "rejected") ?? null,
+    removedItems: ((s.order_items as Row[]) ?? [])
+      .filter((i) => i.status === "removed")
+      .map((i) => i.name as string),
     items: ((s.order_items as Row[]) ?? [])
       .filter((i) => i.status === "active")
       .map((i) => ({
@@ -129,4 +174,23 @@ export async function getMyOrder(studentId: string, orderId: string): Promise<Or
     .maybeSingle();
   if (error) throw error;
   return data ? toOrder(data as Row) : null;
+}
+
+/** What the student may do with each part of one order now, keyed by suborder id (R9). */
+export async function getMyOrderOptions(orderId: string): Promise<Record<string, SuborderOptions>> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("get_my_order_options", { p_order_id: orderId });
+  if (error) throw error;
+  const out: Record<string, SuborderOptions> = {};
+  for (const [id, raw] of Object.entries((data ?? {}) as Record<string, unknown>)) {
+    const parsed = parseOptions(raw);
+    if (parsed) out[id] = parsed;
+  }
+  return out;
+}
+
+/** Closes runs whose order-by time has passed (the server job also runs every minute). */
+export async function closeDueRuns(): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  await supabase.rpc("close_due_runs_now");
 }

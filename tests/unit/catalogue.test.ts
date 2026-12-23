@@ -150,7 +150,28 @@ describe("seller product form", () => {
       expect(ok.data.price).toBe(7200);
       expect(ok.data.onHand).toBe(10);
       expect(ok.data.description).toBeNull();
+      expect(ok.data.perishable).toBe(false);
     }
+    const fresh = productFormSchema.safeParse({
+      name: "Toned Milk",
+      description: "",
+      packSize: "1 L",
+      price: "72",
+      barcode: "",
+      categoryId: "",
+      newCategory: "",
+      diet: "",
+      illustration: "",
+      imageUrl: "",
+      isPopular: false,
+      active: true,
+      perishable: true,
+      stockMode: "simple",
+      onHand: "0",
+      isAvailable: true,
+      tagIds: [],
+    });
+    expect(fresh.success && fresh.data.perishable).toBe(true);
     const badBarcode = productFormSchema.safeParse({
       ...(ok.success ? {} : {}),
       name: "X Y",

@@ -17,23 +17,66 @@ async function currentSeller() {
   return { supabase, seller: await getMySeller(userId) };
 }
 
-/** One-tap In stock / Out of stock (brief §10). RLS limits this to the seller's own items. */
+export type AvailabilityPreview = {
+  affected: { code: string; quantity: number; valuePaise: number; empty: boolean }[];
+  cancelCount: number;
+  protectedCount: number;
+};
+
+/**
+ * One-tap In stock / Out of stock (brief §10, R7.4). Switching off first previews the open
+ * orders that include the item: if there are none it applies at once, otherwise it returns
+ * the preview and the seller confirms (confirm = true). Approved orders keep the item.
+ */
 export async function setAvailabilityAction(
   productId: string,
   available: boolean,
-): Promise<{ ok: boolean; message?: string }> {
+  confirm = false,
+): Promise<{ ok: true } | { ok: false; message?: string; preview?: AvailabilityPreview }> {
   if (!z.uuid().safeParse(productId).success) return { ok: false, message: "Invalid item." };
-  const { supabase, seller } = await currentSeller();
-  if (!seller) return { ok: false, message: "Sign in as a seller." };
-  const { data, error } = await supabase
-    .from("inventory")
-    .update({ is_available: available })
-    .eq("product_id", productId)
-    .select("product_id");
-  if (error || !data?.length) return { ok: false, message: "Could not update. Try again." };
+  const supabase = await createSupabaseServerClient();
+  if (!available && !confirm) {
+    const { data, error } = await supabase.rpc("set_product_availability", {
+      p_product_id: productId,
+      p_available: false,
+      p_dry_run: true,
+    });
+    if (error) return { ok: false, message: "Could not update. Try again." };
+    const p = data as {
+      affected: { code: string; quantity: number; value_paise: number; empty: boolean }[];
+      cancel_count: number;
+      protected_count: number;
+    };
+    if (p.affected.length > 0 || p.protected_count > 0) {
+      return {
+        ok: false,
+        preview: {
+          affected: p.affected.map((a) => ({
+            code: a.code,
+            quantity: Number(a.quantity),
+            valuePaise: Number(a.value_paise),
+            empty: Boolean(a.empty),
+          })),
+          cancelCount: Number(p.cancel_count),
+          protectedCount: Number(p.protected_count),
+        },
+      };
+    }
+  }
+  const { error } = await supabase.rpc("set_product_availability", {
+    p_product_id: productId,
+    p_available: available,
+    p_dry_run: false,
+  });
+  if (error)
+    return {
+      ok: false,
+      message: error.code === "42501" ? "Not your item." : "Could not update. Try again.",
+    };
   revalidatePath("/seller", "layout");
   revalidatePath("/mart", "layout");
   revalidatePath("/food", "layout");
+  revalidatePath("/orders", "layout");
   return { ok: true };
 }
 
@@ -101,6 +144,7 @@ export async function saveProductAction(_prev: FormState, formData: FormData): P
     ...values,
     isPopular: bool(formData, "isPopular"),
     active: bool(formData, "active"),
+    perishable: bool(formData, "perishable"),
     isAvailable: bool(formData, "isAvailable"),
     tagIds: formData.getAll("tagIds").filter((v): v is string => typeof v === "string"),
   });
@@ -151,6 +195,7 @@ export async function saveProductAction(_prev: FormState, formData: FormData): P
     image_url: input.imageUrl,
     is_popular: input.isPopular,
     active: input.active,
+    perishable: seller.kind === "mart" ? input.perishable : false,
   };
 
   let id = productId;

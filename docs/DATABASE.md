@@ -85,9 +85,21 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 
 ## Built in Phase 4
 
-- Tables: `run_schedules`, `run_schedule_drop_points`, `delivery_runs` (status `open`/`cancelled`/`completed`; decision columns come in Phase 5), `run_drop_points`, `orders`, `suborders`, `order_items` (with `reserved_qty`), `suborder_events`, `pickup_credentials` (version, status, failed attempts; no client access). Stock is reserved on `inventory.reserved` per order item (`stock_reservations` not needed yet).
+- Tables: `run_schedules`, `run_schedule_drop_points`, `delivery_runs` (status `open`/`cancelled`/`completed`; Phase 5 adds the decision states), `run_drop_points`, `orders`, `suborders`, `order_items` (with `reserved_qty`), `suborder_events`, `pickup_credentials` (version, status, failed attempts; no client access). Stock is reserved on `inventory.reserved` per order item (`stock_reservations` not needed yet).
 - Functions: `save_run_schedule`, `place_order`, `cancel_suborder`, `get_my_pin`, `admin_save_drop_point`, `admin_set_delivery_settings`, `get_delivery_settings`; private `ensure_runs`, `ensure_runs_all` (pg_cron `kuncolim-ensure-runs`, 18:35 UTC = 00:05 IST), `pickup_pin`, `can_see_suborder`.
 - Grants: clients get only SELECT on these tables (runs and run gates also for anon); every write goes through the functions above.
+
+## Built in Phase 5
+
+- Run statuses `open` → `awaiting_decision` (closed at the order-by time, total snapshotted) → `confirmed` / `moved` / `cancelled` → `completed`. pg_cron `kuncolim-close-runs` runs `private.close_due_runs_all()` every minute; `close_due_runs_now()` does the same on demand.
+- Columns: `suborders` (free_cancel_until, cancel_kind, cancel_reason, approved_at, changed_by_shop_at, seller_moved_into_run_id, student_reschedule_count, reschedule_notice, ready_at, collected_at, cod_collected_paise, no-show report and verdict, seller_failure), `order_items.approved_qty`, `delivery_runs` (snapshot, decision, decided via/by/at, closed_at), `run_drop_points.arrived_at`, `products.perishable`, `profiles.is_test`. Table `seller_requests` (kind, target, reason, status, decided by/at, note).
+- Functions (all `security definer`, `search_path = ''`, permission checks inside, row locks in a fixed order: the order's run, later runs, sub-orders, then PIN credentials and stock):
+  - student: `get_my_order_options`, `student_cancel_suborder`, `reschedule_suborder`;
+  - seller: `decide_run`, `seller_mark_arrived`, `check_pickup`, `complete_pickup`, `report_no_show`, `seller_request`, `set_product_availability`, `set_product_perishable`;
+  - admin: `decide_run` (with a reason), `admin_decide_request`, `admin_resolve_no_show`, `admin_reset_pickup_pin`, `admin_cancel_suborder`, `admin_save_market_settings`, `admin_locked_pins`, `admin_student_behaviour`, `admin_pilot_metrics`;
+  - private helpers: `close_run`, `next_eligible_run`, `cancel_suborder_core`, `recalc_suborder`, `release_stock`, `rotate_pin`, `revoke_pin`, `settle_order`, `settle_run`, `pickup_attempt`, `student_options`, `market_today`.
+- Pickup functions return a status (`ok`, `wrong_pin`, `locked`, `not_arrived`, `expired`, `already_collected`, …) instead of raising, so failed tries are kept. A PIN rotates by bumping the credential version (reschedule, shop move, admin reset).
+- Deprecated, kept for the live Phase 4 site until this deploy: `cancel_suborder(uuid, text)` (free or no-fault only) and `admin_set_delivery_settings`. Drop in Phase 6.
 
 ## Server commands (SQL functions, transactional)
 

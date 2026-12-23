@@ -30,20 +30,20 @@ Supabase                      Payment provider (interface)
 
 ## Modules (`src/modules`)
 
-| Module                     | Owns                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------- |
-| `markets`                  | market, settings, pilot clock                                                      |
-| `auth`                     | sign-in, profiles, roles, seller memberships                                       |
-| `catalogue`                | departments, sellers, categories, menu tags, products, options, inventory, barcode |
-| `runs`                     | schedules, runs, drop points, progress, cutoff decisions                           |
-| `cart`                     | shared cart, one-restaurant rule                                                   |
-| `checkout`                 | quotes, coupons, grouping, reservations, order placement                           |
-| `payments`                 | provider interface, allocations, refunds, transfers, reversals, ledger, webhooks   |
-| `pickup`                   | codes, PINs, verification, COD recording                                           |
-| `policy`                   | versioned advance/cancellation policies, customer events, quality                  |
-| `notifications`, `support` | messages, complaints                                                               |
-| `ads`                      | campaigns                                                                          |
-| `admin`                    | exceptions, assignments, audit                                                     |
+| Module                     | Owns                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `markets`                  | market, settings, pilot clock                                                                                               |
+| `auth`                     | sign-in, profiles, roles, seller memberships                                                                                |
+| `catalogue`                | departments, sellers, categories, menu tags, products, options, inventory, barcode                                          |
+| `runs`, `schedules`        | schedules, runs, drop points, progress                                                                                      |
+| `cart`                     | shared cart, one-restaurant rule                                                                                            |
+| `checkout`                 | quotes, coupons, grouping, reservations, order placement                                                                    |
+| `payments`                 | provider interface, allocations, refunds, transfers, reversals, ledger, webhooks                                            |
+| `fulfilment`               | run close and decisions, packing, pickup (code + PIN, COD), no-shows, requests, exceptions, behaviour record, pilot numbers |
+| `policy`                   | versioned advance/cancellation policies, customer events, quality                                                           |
+| `notifications`, `support` | messages, complaints                                                                                                        |
+| `ads`                      | campaigns                                                                                                                   |
+| `admin`                    | assignments, audit                                                                                                          |
 
 Each module: `service.ts` (rules), `queries.ts` (reads), `actions.ts` (server actions), `schemas.ts` (Zod), `types.ts`.
 
@@ -71,4 +71,4 @@ tests/unit  tests/db  tests/e2e
 | Development | `kuncolim-dev` (Mumbai) | local + Workers preview       |
 | Production  | to create before launch | Cloudflare Workers `kuncolim` |
 
-Secrets: `SUPABASE_SECRET_KEY`, `PICKUP_PIN_SECRET`, provider keys — set with `wrangler secret put`, never in git.
+Secrets: `SUPABASE_SECRET_KEY` and, later, payment provider keys — set with `wrangler secret put`, never in git. The pickup PIN secret lives only in Supabase Vault (`kuncolim_pin_secret`).

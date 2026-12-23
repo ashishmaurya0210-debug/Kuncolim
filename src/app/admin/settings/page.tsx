@@ -16,15 +16,12 @@ export default async function AdminSettingsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Delivery settings</h1>
+        <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-sm text-muted">
-          Applies to every shop. Changes are recorded in the audit log.
+          Applies to every shop and student. Changes are recorded in the audit log.
         </p>
       </div>
-      <DeliverySettingsForm
-        bookingDays={settings.bookingDays}
-        minCutoffGapMinutes={settings.minCutoffGapMinutes}
-      />
+      <DeliverySettingsForm settings={settings} />
     </div>
   );
 }

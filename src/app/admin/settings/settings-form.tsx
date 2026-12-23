@@ -2,17 +2,22 @@
 
 import { useState, useTransition } from "react";
 import { FormMessage } from "@/components/form";
-import { saveDeliverySettingsAction } from "@/modules/schedules/actions";
+import { saveMarketSettingsAction } from "@/modules/fulfilment/actions";
+import { MARKET_SETTING_FIELDS, type MarketSettings } from "@/modules/fulfilment/logic";
 
 const inputClass =
-  "block min-h-11 w-full rounded-xl border border-line bg-white px-3 text-base outline-none focus:ring-2 focus:ring-action";
+  "block min-h-11 w-full rounded-xl border bg-white px-3 text-base outline-none focus:ring-2 focus:ring-action";
 
-export function DeliverySettingsForm(props: { bookingDays: number; minCutoffGapMinutes: number }) {
-  const [bookingDays, setBookingDays] = useState(String(props.bookingDays));
-  const [gap, setGap] = useState(String(props.minCutoffGapMinutes));
-  const [message, setMessage] = useState<{ status: "success" | "error"; text: string } | null>(
-    null,
+/** Every admin-editable market setting (R9.1, R7.6, R8.3, R8.6). Audited on save. */
+export function DeliverySettingsForm({ settings }: { settings: MarketSettings }) {
+  const [values, setValues] = useState<Record<string, string>>(
+    Object.fromEntries(MARKET_SETTING_FIELDS.map((f) => [f.key, String(settings[f.key])])),
   );
+  const [message, setMessage] = useState<{
+    status: "success" | "error";
+    text: string;
+    field?: string;
+  } | null>(null);
   const [pending, start] = useTransition();
 
   return (
@@ -20,42 +25,36 @@ export function DeliverySettingsForm(props: { bookingDays: number; minCutoffGapM
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await saveDeliverySettingsAction({ bookingDays, minCutoffGapMinutes: gap });
+          const r = await saveMarketSettingsAction(values);
           setMessage(
-            r.ok ? { status: "success", text: "Saved." } : { status: "error", text: r.message },
+            r.ok
+              ? { status: "success", text: "Saved." }
+              : { status: "error", text: r.message, field: "field" in r ? r.field : undefined },
           );
         });
       }}
-      className="max-w-md space-y-4 rounded-2xl border border-line bg-white p-4"
+      className="max-w-xl space-y-4 rounded-2xl border border-line bg-white p-4"
     >
-      <div className="space-y-1">
-        <label htmlFor="booking-days" className="block text-sm font-semibold">
-          Booking window (days after today)
-        </label>
-        <input
-          id="booking-days"
-          inputMode="numeric"
-          value={bookingDays}
-          onChange={(e) => setBookingDays(e.target.value.replace(/\D/g, "").slice(0, 2))}
-          className={inputClass}
-        />
-        <p className="text-xs text-muted">
-          0 = today only. Students can pick any open run in this window.
-        </p>
-      </div>
-      <div className="space-y-1">
-        <label htmlFor="cutoff-gap" className="block text-sm font-semibold">
-          Minimum gap between order-by and delivery (minutes)
-        </label>
-        <input
-          id="cutoff-gap"
-          inputMode="numeric"
-          value={gap}
-          onChange={(e) => setGap(e.target.value.replace(/\D/g, "").slice(0, 3))}
-          className={inputClass}
-        />
-        <p className="text-xs text-muted">Applies when a schedule is next saved.</p>
-      </div>
+      {MARKET_SETTING_FIELDS.map((f) => (
+        <div key={f.key} className="space-y-1">
+          <label htmlFor={`s-${f.key}`} className="block text-sm font-semibold">
+            {f.label}
+          </label>
+          <input
+            id={`s-${f.key}`}
+            inputMode="numeric"
+            value={values[f.key] ?? ""}
+            aria-invalid={message?.field === f.key ? true : undefined}
+            onChange={(e) =>
+              setValues({ ...values, [f.key]: e.target.value.replace(/\D/g, "").slice(0, 3) })
+            }
+            className={inputClass + (message?.field === f.key ? " border-danger" : " border-line")}
+          />
+          <p className="text-xs text-muted">
+            {f.hint} Allowed: {f.min}–{f.max}.
+          </p>
+        </div>
+      ))}
       <button
         type="submit"
         disabled={pending}
