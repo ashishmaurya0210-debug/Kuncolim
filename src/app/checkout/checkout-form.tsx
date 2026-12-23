@@ -34,9 +34,11 @@ type Choice = {
 export function CheckoutForm({
   sections,
   foodShops,
+  terms,
 }: {
   sections: CheckoutSection[];
   foodShops: { name: string; subtotalLabel: string }[];
+  terms: { lateWindowMinutes: number; mistakeMinutes: number };
 }) {
   const router = useRouter();
   // One id per checkout attempt: a retry (double tap, flaky network) never makes a second order.
@@ -193,13 +195,13 @@ export function CheckoutForm({
 
                   <fieldset className="space-y-1.5">
                     <legend className="text-sm font-semibold">
-                      If this run can&rsquo;t go ahead
+                      If this delivery doesn&rsquo;t reach its minimum
                     </legend>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {(
                         [
-                          ["move", "Move to the next run"],
-                          ["cancel", "Cancel this part"],
+                          ["move", "Move my order once to the shop’s next delivery"],
+                          ["cancel", "Cancel this part (not counted against me)"],
                         ] as const
                       ).map(([value, label]) => (
                         <label
@@ -237,7 +239,10 @@ export function CheckoutForm({
                 <dd>{formatPaise(s.subtotalPaise)}</dd>
               </div>
               <p className="pt-1 text-xs text-muted">
-                Free to cancel until the order-by time of your slot.
+                Free to cancel until {terms.lateWindowMinutes} minutes before the order-by time, or{" "}
+                {terms.mistakeMinutes} minutes after ordering if that is later. Until the order-by
+                time you can still cancel, recorded as late. After it, use Can&rsquo;t collect: send
+                a friend, reschedule once, or cancel.
               </p>
             </dl>
           </section>

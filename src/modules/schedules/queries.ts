@@ -1,6 +1,11 @@
 import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { toSuborder, type SuborderView } from "@/modules/orders/queries";
+import {
+  MARKET_SETTING_FIELDS,
+  type MarketSettingKey,
+  type MarketSettings,
+} from "@/modules/fulfilment/logic";
+import { SUBORDER_COLUMNS, toSuborder, type SuborderView } from "@/modules/orders/queries";
 
 type Row = Record<string, unknown>;
 
@@ -63,62 +68,101 @@ export async function getAllDropPoints(marketId: string): Promise<AdminDropPoint
   }));
 }
 
+/** Market settings shown and edited by admins; checkout shows the cancellation terms from them. */
 export async function getDeliverySettings(
   marketId: string,
-): Promise<{ bookingDays: number; minCutoffGapMinutes: number }> {
+): Promise<MarketSettings & { bookingDays: number; minCutoffGapMinutes: number }> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("get_delivery_settings", { p_market_id: marketId });
   if (error) throw error;
-  const v = (data ?? {}) as { booking_days?: number; min_cutoff_gap_minutes?: number };
+  const v = (data ?? {}) as Partial<Record<MarketSettingKey, number>>;
+  const settings = Object.fromEntries(
+    MARKET_SETTING_FIELDS.map((f) => [f.key, Number(v[f.key] ?? f.min)]),
+  ) as MarketSettings;
   return {
-    bookingDays: Number(v.booking_days ?? 2),
-    minCutoffGapMinutes: Number(v.min_cutoff_gap_minutes ?? 30),
+    ...settings,
+    bookingDays: settings.booking_days,
+    minCutoffGapMinutes: settings.min_cutoff_gap_minutes,
   };
 }
 
 export type SellerRunView = {
   id: string;
   status: string;
+  runDate: string;
   cutoffAt: Date;
   deliveryStartAt: Date;
   deliveryEndAt: Date;
   minimumPaise: number;
   confirmedPaise: number;
+  totalAtCutoffPaise: number | null;
+  mustGo: boolean;
+  decision: "pack" | "deliver_anyway" | "move" | null;
+  decidedVia: "seller" | "admin" | null;
   dropPointNames: string[];
+  dropPoints: { id: string; name: string; arrivedAt: Date | null }[];
   suborders: SuborderView[];
 };
 
-/**
- * A shop's runs from today on, each with its orders (no PINs: pickup credentials are never
- * readable by sellers or admins).
- */
-export async function getSellerRuns(sellerId: string, fromDate: string): Promise<SellerRunView[]> {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("delivery_runs")
-    .select(
-      "id, status, cutoff_at, delivery_start_at, delivery_end_at, min_value_paise, confirmed_value_paise, run_drop_points(drop_points(name, sort_order)), suborders(id, code, status, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, sellers(id, name, illustration), drop_points(name), delivery_runs(cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status))",
-    )
-    .eq("seller_id", sellerId)
-    .gte("run_date", fromDate)
-    .order("delivery_start_at")
-    .limit(30);
-  if (error) throw error;
-  return ((data ?? []) as Row[]).map((r) => ({
+const RUN_COLUMNS = `id, status, run_date, cutoff_at, delivery_start_at, delivery_end_at, min_value_paise, confirmed_value_paise, total_at_cutoff_paise, must_go, decision, decided_via, run_drop_points(drop_point_id, arrived_at, drop_points(name, sort_order)), suborders(${SUBORDER_COLUMNS})`;
+
+function toRun(r: Row): SellerRunView {
+  const points = ((r.run_drop_points as Row[]) ?? [])
+    .map((x) => ({
+      id: x.drop_point_id as string,
+      arrivedAt: x.arrived_at ? new Date(x.arrived_at as string) : null,
+      point: (Array.isArray(x.drop_points) ? x.drop_points[0] : x.drop_points) as Row | null,
+    }))
+    .filter((x) => x.point)
+    .sort((a, b) => Number(a.point!.sort_order) - Number(b.point!.sort_order))
+    .map((x) => ({ id: x.id, name: x.point!.name as string, arrivedAt: x.arrivedAt }));
+  return {
     id: r.id as string,
     status: r.status as string,
+    runDate: r.run_date as string,
     cutoffAt: new Date(r.cutoff_at as string),
     deliveryStartAt: new Date(r.delivery_start_at as string),
     deliveryEndAt: new Date(r.delivery_end_at as string),
     minimumPaise: Number(r.min_value_paise),
     confirmedPaise: Number(r.confirmed_value_paise),
-    dropPointNames: ((r.run_drop_points as Row[]) ?? [])
-      .map((x) => (Array.isArray(x.drop_points) ? x.drop_points[0] : x.drop_points) as Row)
-      .filter(Boolean)
-      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
-      .map((d) => d.name as string),
+    totalAtCutoffPaise: r.total_at_cutoff_paise == null ? null : Number(r.total_at_cutoff_paise),
+    mustGo: Boolean(r.must_go),
+    decision: (r.decision as SellerRunView["decision"]) ?? null,
+    decidedVia: (r.decided_via as SellerRunView["decidedVia"]) ?? null,
+    dropPointNames: points.map((p) => p.name),
+    dropPoints: points,
     suborders: ((r.suborders as Row[]) ?? [])
       .map(toSuborder)
       .sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true })),
-  }));
+  };
+}
+
+/**
+ * A shop's runs from today on (and any older run still waiting for its decision), each with
+ * its orders. No PINs: pickup credentials are never readable by sellers or admins.
+ */
+export async function getSellerRuns(sellerId: string, fromDate: string): Promise<SellerRunView[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("delivery_runs")
+    .select(RUN_COLUMNS)
+    .eq("seller_id", sellerId)
+    .or(`run_date.gte.${fromDate},status.eq.awaiting_decision`)
+    .order("delivery_start_at")
+    .limit(40);
+  if (error) throw error;
+  return ((data ?? []) as Row[]).map(toRun);
+}
+
+/** One run of a shop with its orders (RLS: that shop's members and admins). */
+export async function getSellerRun(sellerId: string, runId: string): Promise<SellerRunView | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("delivery_runs")
+    .select(RUN_COLUMNS)
+    .eq("seller_id", sellerId)
+    .eq("id", runId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? toRun(data as Row) : null;
 }

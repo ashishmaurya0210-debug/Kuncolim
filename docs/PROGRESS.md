@@ -6,8 +6,39 @@
 | 1 Foundation       | ✅ Merged (#1) | Cloudflare Workers, themes, pilot dates |
 | 2 Accounts & roles | ✅ Merged (#2) | P1 resolved (D17)                       |
 | 3 Catalogue        | ✅ Merged (#3) | Includes the 22 Dec storefront redesign |
-| 4 Runs & checkout  | 🔍 In review   | Mart COD checkout; food waits for P6    |
-| 5–8                | ⏳             | See `ROADMAP.md`                        |
+| 4 Runs & checkout  | ✅ Merged (#9) | Mart COD checkout; food waits for P6    |
+| 5 Fulfilment       | 🔍 In review   | Decisions, reschedule, PIN pickup       |
+| 6–8                | ⏳             | See `ROADMAP.md`                        |
+
+## Phase 5 — what exists
+
+- **Database** (5 migrations, `20261223162518` … `20261223171911`):
+  - **Run close and decision.** pg_cron `kuncolim-close-runs` (every minute) closes runs at the order-by time with a total snapshot; pages also close due runs when they load. `decide_run`: _Confirm and pack_ at or above the minimum or when the run must go (food, or it holds an order the shop moved in); below it _Deliver anyway_ or _Move_ with a preview. Orders are approved at the decision. Move sends consenting orders once (`max_rollovers`) to the next eligible run with a new PIN and cancels the rest no-fault; it is refused when a consenting order has nowhere to go. Admins can record the shop's decision with a reason (audited).
+  - **Student actions.** The free-cancellation deadline is stored when the order is placed (30 min before the order-by time, or 2 min after placing if later; never after the order-by time). `get_my_order_options`; `student_cancel_suborder` records the kind (free, late, after order-by, no reschedule possible, after reschedule, no fault) and asks again if the kind changed since the screen opened; `reschedule_suborder` (once per Mart order; perishables to the next day only; same items, prices and stock; new PIN; notice stage recorded). Shop-changed orders cancel no-fault.
+  - **Pickup.** `seller_mark_arrived` per gate; `check_pickup` / `complete_pickup`: code + PIN, valid until midnight IST of the delivery day, 5 wrong tries lock it until an admin reset, the exact cash is confirmed, one handoff only, approved stock leaves the shelf at handoff.
+  - **No-shows**: `report_no_show` (after the window, only at a gate where the shop arrived); `admin_resolve_no_show` (verify, or reject = closed no-fault; corrections later).
+  - **Requests**: `seller_request` (cancel an order, cancel a whole delivery, can't supply an accepted item) → `admin_decide_request`.
+  - **Unavailability**: `set_product_availability` previews, then removes the item from unapproved orders at a revised price and cancels emptied orders no-fault; accepted orders keep their stock. Direct `inventory.is_available` writes are revoked. `set_product_perishable`.
+  - **Admin**: `admin_cancel_suborder`, `admin_reset_pickup_pin`, `admin_save_market_settings` (7 settings with ranges), `admin_locked_pins`, `admin_student_behaviour`, `admin_pilot_metrics`. `admin_save_drop_point` refuses to switch off a pickup point that open orders use.
+  - New: `seller_requests`; order cancel kind, deadlines, approval, reschedule, arrival and no-show columns; run snapshot and decision columns; `run_drop_points.arrived_at`; `products.perishable`; `profiles.is_test` (test accounts left out of records and numbers); `order_items.approved_qty`.
+- **Student**: order page shows "free until", a factual warning before any recorded cancellation, **Can't collect** (send a friend with code and PIN, reschedule once, cancel), notes when the shop moved the order, the student rescheduled it or an item was removed, and that the PIN works until midnight on the delivery day. Checkout fallback: "Move my order once to the shop's next delivery" / "Cancel this part (not counted against me)", with terms taken from the settings.
+- **Seller**: Orders — decide closed deliveries (one tap at the minimum; Deliver anyway or Move with a preview below it); packing list per delivery (pick list, one bag per order grouped by gate, cash per gate); requests to cancel an order or a delivery, or report an accepted item can't be supplied. **Pickup** tab: Arrived per gate, code + PIN desk, cash to take, handover, no-show reports after the window, refresh every 30 s. Out-of-stock shows which open orders would change first. Perishable checkbox on Mart items.
+- **Admin**: **Exceptions** (deliveries waiting for a decision, seller requests, no-show reports, locked PINs, uncollected orders), **Student records** (counts only, no score; test accounts excluded; sellers never see it), **Pilot numbers**, **Settings** (all 7 market settings).
+
+## Phase 5 — verification (23–24 Dec)
+
+- `tests/db/fulfilment.sql`: **13 sections pass** — free deadline and late warning; Can't collect by stage; one reschedule then only a recorded cancellation; perishables next day only; decisions (Move with and without consent, must-go, Move blocked, admin with reason); pickup (arrival first, wrong PIN, PIN with a leading zero, exact cash, replay refused, stock); lock after 5 tries and admin reset, another shop's code, rescheduled and expired codes; no-shows; seller requests; unavailability preview and protection; settings, pickup points, behaviour record and metrics; closing on demand. `orders_rls.sql` and `catalogue_rls.sql` updated and pass.
+- No `private` function is callable by clients and no public function by signed-out visitors (checked in `pg_proc`). Security advisor: no new kinds of finding.
+- Unit tests: **79** passed.
+- Browser, Workers runtime: `phase5_fulfilment.py` **44/44** — late warning, Can't collect → reschedule once (new PIN) → only a recorded cancellation; out-of-stock preview backed out of; runs close at the order-by time; admin records a Move (consenting order moves and is cancelled no-fault, the other is cancelled no-fault); Confirm and pack; packing list; Arrived first, wrong PIN counted, **₹10 order collected with PIN**, two phones hand over at once → one handoff (brief test 08); Exceptions, Student records without test accounts, Pilot numbers, settings; `phase4_checkout.py` **44/44**, `phase3_catalogue.py` **41/41**, `storefront.py` **35/35**, `phase2_auth.py` **18/18** (wording updated: fallback labels, seller Orders heading; switching off a pickup point that open orders use is now refused).
+- Lint, typecheck, format, `next build`, `cf:build` pass.
+
+## Phase 5 — known gaps
+
+- Food rules: the owner is sending changes; food ordering stays Phase 6. The old `cancel_suborder(uuid, text)` (free or no-fault only) and `admin_set_delivery_settings` remain so the live Phase 4 site keeps working until this is deployed; both are dropped in Phase 6.
+- No admin item editor yet: admins can set _perishable_ through `set_product_perishable`, sellers through the item form.
+- Students are not notified by email or push when the shop moves an order or removes an item; it shows on the order page.
+- The behaviour record is observation only during the pilot (no score, no limits), as decided.
 
 ## Phase 4 — what exists
 
@@ -68,12 +99,11 @@
 
 ## Owner steps (current)
 
-1. Supabase → Authentication → URL Configuration: add `http://localhost:3000/auth/callback` and, later, the Cloudflare URL.
-2. Supabase → Authentication → SMTP: Brevo (sender on your own domain if possible).
-3. Put `SUPABASE_SECRET_KEY` in `.env.local` and Cloudflare yourself. Never in chat or git.
+1. Put `SUPABASE_SECRET_KEY` in `.env.local` and Cloudflare yourself (needed for shop-owner invites). Never in chat or git.
+2. Supabase → Authentication: turn on leaked-password protection.
+3. Test a shop-owner invite once the key is in Cloudflare.
 4. Optional: `NEXT_PUBLIC_SUPPORT_EMAIL`.
-5. Set your password with “Forgot password” for your admin email.
-6. Supabase → Authentication: turn on leaked-password protection.
+5. Disconnect the old Vercel projects from the repository.
 
 ## Phase 2 — what exists
 
@@ -90,7 +120,7 @@
 
 ## Environments
 
-| Environment | Supabase                                           | Hosting                                      |
-| ----------- | -------------------------------------------------- | -------------------------------------------- |
-| Development | `kuncolim-dev`, Mumbai, ref `pqjooclkavvvstvskyyg` | local `next dev`, `npm run preview`          |
-| Production  | not created                                        | Cloudflare Workers `kuncolim` (not deployed) |
+| Environment | Supabase                                           | Hosting                                                                                                               |
+| ----------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Development | `kuncolim-dev`, Mumbai, ref `pqjooclkavvvstvskyyg` | local `next dev`, `npm run preview`; Cloudflare Workers `kuncolim` (`kuncolim.ashish123.workers.dev`, deploys `main`) |
+| Production  | not created                                        | not created                                                                                                           |

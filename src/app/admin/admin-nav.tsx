@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Exceptions, money, coupons and audit arrive in later phases.
+// Money, coupons and audit arrive in later phases.
 const items = [
   { href: "/admin", label: "Overview" },
+  { href: "/admin/exceptions", label: "Exceptions" },
   { href: "/admin/sellers", label: "Sellers" },
   { href: "/admin/schedules", label: "Schedules" },
   { href: "/admin/pickup-points", label: "Pickup points" },
+  { href: "/admin/students", label: "Student records" },
+  { href: "/admin/metrics", label: "Pilot numbers" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/ads", label: "Ads" },
 ];

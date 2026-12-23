@@ -4,9 +4,9 @@ import { formatClock, formatWindow } from "@/modules/runs/logic";
 import type { SuborderStatus } from "./queries";
 
 export const STATUS_LABELS: Record<SuborderStatus, string> = {
-  confirmed: "Confirmed — waiting for the shop",
+  confirmed: "Placed",
   approved: "Accepted by the shop",
-  ready: "Ready for pickup",
+  ready: "Ready at the pickup point",
   collected: "Collected",
   cancelled: "Cancelled",
   no_show: "Not collected",

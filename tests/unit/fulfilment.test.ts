@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest";
+import {
+  decisionText,
+  moveBlockedText,
+  movePreviewText,
+  unavailablePreviewText,
+} from "@/modules/fulfilment/logic";
+import {
+  CANCEL_KIND_LABELS,
+  cancelWarning,
+  carriedOverLabel,
+  decisionChoices,
+  MARKET_SETTING_FIELDS,
+  packingGroups,
+  parseOptions,
+  PILOT_NOTE,
+  pickingList,
+  pickupMessage,
+  rescheduleReasonText,
+  wholeNumberInRange,
+} from "@/modules/fulfilment/logic";
+
+describe("parseOptions", () => {
+  it("reads a reschedule offer and the cancel kinds", () => {
+    const o = parseOptions({
+      cancel: { allowed: true, kind: "late" },
+      cant_collect: {
+        allowed: true,
+        cancel_kind: "late",
+        reschedule: {
+          available: true,
+          run_id: "r2",
+          delivery_start_at: "2026-12-24T11:30:00Z",
+          delivery_end_at: "2026-12-24T12:30:00Z",
+        },
+      },
+      rescheduled: false,
+      free_cancel_until: "2026-12-23T09:00:00Z",
+      cutoff_at: "2026-12-23T09:30:00Z",
+      delivery_end_at: "2026-12-23T12:30:00Z",
+    });
+    expect(o?.cancel).toEqual({ allowed: true, kind: "late" });
+    expect(o?.cantCollect.reschedule).toMatchObject({ available: true, runId: "r2" });
+    expect(o?.freeCancelUntil?.toISOString()).toBe("2026-12-23T09:00:00.000Z");
+  });
+
+  it("treats missing or unknown values as not allowed", () => {
+    const o = parseOptions({ cancel: { allowed: false }, cant_collect: { allowed: false } });
+    expect(o?.cancel).toEqual({ allowed: false, kind: null });
+    expect(o?.cantCollect.reschedule).toEqual({ available: false, reason: null });
+    expect(parseOptions(null)).toBeNull();
+    expect(parseOptions({ cancel: { allowed: true, kind: "anything" } })?.cancel.kind).toBeNull();
+  });
+
+  it("keeps the reason a reschedule is not possible", () => {
+    const o = parseOptions({
+      cancel: { allowed: false },
+      cant_collect: {
+        allowed: true,
+        cancel_kind: "after_reschedule",
+        reschedule: { available: false, reason: "used" },
+      },
+      rescheduled: true,
+    });
+    expect(o?.rescheduled).toBe(true);
+    expect(o?.cantCollect.reschedule).toEqual({ available: false, reason: "used" });
+  });
+});
+
+describe("cancellation wording", () => {
+  const ctx = { freeUntil: "2:30 PM", orderBy: "3 PM" };
+
+  it("says free cancellations are free and touch no other shop", () => {
+    expect(cancelWarning("free", ctx)).toContain("Free to cancel until 2:30 PM");
+    expect(cancelWarning("free", ctx)).not.toContain(PILOT_NOTE);
+  });
+
+  it("states the record and the pilot note for every recorded kind", () => {
+    for (const k of ["late", "after_order_by", "no_reschedule", "after_reschedule"] as const) {
+      expect(cancelWarning(k, ctx)).toContain("recorded");
+      expect(cancelWarning(k, ctx)).toContain(PILOT_NOTE);
+    }
+    expect(cancelWarning("late", ctx)).toContain("2:30 PM");
+    expect(cancelWarning("after_order_by", ctx)).toContain("3 PM");
+  });
+
+  it("says a shop change is not counted against the student", () => {
+    expect(cancelWarning("no_fault", ctx)).toContain("not counted against you");
+    expect(CANCEL_KIND_LABELS.no_fault).toContain("not counted");
+  });
+
+  it("explains why a reschedule is not possible", () => {
+    expect(rescheduleReasonText("used")).toContain("once");
+    expect(rescheduleReasonText("perishable")).toContain("next day");
+    expect(rescheduleReasonText(null)).toContain("no later delivery");
+  });
+});
+
+describe("decisionChoices", () => {
+  it("gives one tap when the run goes ahead", () => {
+    expect(
+      decisionChoices({ totalAtCutoffPaise: 120000, minimumPaise: 100000, mustGo: false }),
+    ).toEqual(["pack"]);
+    expect(
+      decisionChoices({ totalAtCutoffPaise: 100000, minimumPaise: 100000, mustGo: false }),
+    ).toEqual(["pack"]);
+    expect(
+      decisionChoices({ totalAtCutoffPaise: 1000, minimumPaise: 100000, mustGo: true }),
+    ).toEqual(["pack"]);
+  });
+
+  it("lets the shop choose below the minimum", () => {
+    expect(
+      decisionChoices({ totalAtCutoffPaise: 50000, minimumPaise: 100000, mustGo: false }),
+    ).toEqual(["deliver_anyway", "move"]);
+  });
+});
+
+const order = (
+  code: string,
+  dropPointName: string,
+  items: { name: string; qty: number; pack?: string; options?: string[] }[],
+  status = "approved",
+  codPaise = 1000,
+) => ({
+  code,
+  status,
+  dropPointName,
+  carriedOver: null,
+  codPaise,
+  items: items.map((i) => ({
+    name: i.name,
+    packSize: i.pack ?? null,
+    options: i.options ?? [],
+    quantity: i.qty,
+  })),
+});
+
+describe("packing", () => {
+  const orders = [
+    order("KN12-1", "Gate 2", [
+      { name: "Milk", qty: 1, pack: "1 L" },
+      { name: "Bread", qty: 2 },
+    ]),
+    order("KN3-1", "Gate 1", [{ name: "Milk", qty: 2, pack: "1 L" }]),
+    order("KN10-1", "Gate 1", [{ name: "Milk", qty: 1, pack: "500 ml" }]),
+    order("KN4-1", "Gate 1", [{ name: "Bread", qty: 5 }], "cancelled"),
+  ];
+
+  it("totals each item and variant over open orders only", () => {
+    expect(pickingList(orders)).toEqual([
+      { label: "Bread", detail: "", quantity: 2 },
+      { label: "Milk", detail: "1 L", quantity: 3 },
+      { label: "Milk", detail: "500 ml", quantity: 1 },
+    ]);
+  });
+
+  it("groups open orders by pickup point in admin order, codes in number order", () => {
+    const groups = packingGroups(orders, ["Gate 1", "Gate 2"]);
+    expect(groups.map((g) => g.dropPointName)).toEqual(["Gate 1", "Gate 2"]);
+    expect(groups[0]!.orders.map((o) => o.code)).toEqual(["KN3-1", "KN10-1"]);
+    expect(groups[0]!.codPaise).toBe(2000);
+  });
+
+  it("labels carried-over orders", () => {
+    expect(carriedOverLabel("moved")).toContain("Moved");
+    expect(carriedOverLabel("rescheduled")).toContain("Rescheduled");
+    expect(carriedOverLabel(null)).toBeNull();
+  });
+});
+
+describe("pickupMessage", () => {
+  it("counts down wrong tries and never mentions a PIN value", () => {
+    expect(pickupMessage({ status: "wrong_pin", attemptsLeft: 1 }).text).toContain("1 try left");
+    expect(pickupMessage({ status: "wrong_pin", attemptsLeft: 3 }).text).toContain("3 tries left");
+    expect(pickupMessage({ status: "locked" }).tone).toBe("error");
+  });
+
+  it("stops handoffs of cancelled, moved and expired orders", () => {
+    for (const status of ["cancelled", "rescheduled", "expired", "not_found", "closed"] as const) {
+      expect(pickupMessage({ status }).tone).toBe("error");
+    }
+    expect(pickupMessage({ status: "not_arrived", dropPoint: "Gate 1" }).text).toContain("Gate 1");
+    expect(pickupMessage({ status: "ok" }).tone).toBe("ok");
+  });
+});
+
+describe("settings", () => {
+  it("parses whole numbers within range only", () => {
+    expect(wholeNumberInRange("45", 0, 240)).toBe(45);
+    expect(wholeNumberInRange("0", 0, 30)).toBe(0);
+    expect(wholeNumberInRange("31", 0, 30)).toBeNull();
+    expect(wholeNumberInRange("1.5", 0, 7)).toBeNull();
+    expect(wholeNumberInRange("", 0, 7)).toBeNull();
+  });
+
+  it("lists every admin-editable setting once", () => {
+    const keys = MARKET_SETTING_FIELDS.map((f) => f.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain("late_cancel_window_minutes");
+    expect(keys).toContain("pickup_pin_max_attempts");
+  });
+});
+
+describe("decision and out-of-stock wording", () => {
+  it("uses singular forms for one order", () => {
+    expect(decisionText("pack", 1)).toBe("Accept the order and pack it for this delivery.");
+    expect(decisionText("pack", 3)).toBe("Accept all 3 orders and pack them for this delivery.");
+    expect(decisionText("deliver_anyway", 1)).toMatch(
+      /^Deliver the order even though .* It is accepted now/,
+    );
+    expect(movePreviewText({ moving: 1, cancelling: 1, targets: "Today 5–6 PM" })).toBe(
+      "1 order that agreed to move goes to Today 5–6 PM with a new PIN. 1 order that didn’t agree (or was already moved once) is cancelled — not counted against the students.",
+    );
+    expect(movePreviewText({ moving: 2, cancelling: 0, targets: "Tomorrow 5–6 PM" })).toBe(
+      "2 orders that agreed to move go to Tomorrow 5–6 PM with a new PIN.",
+    );
+    expect(moveBlockedText(1)).toContain(
+      "1 order that agreed to move has no later delivery to its pickup point",
+    );
+    expect(moveBlockedText(2)).toContain(
+      "2 orders that agreed to move have no later delivery to their pickup point",
+    );
+  });
+
+  it("describes what out-of-stock does to open and accepted orders", () => {
+    const one = unavailablePreviewText({
+      name: "Milk",
+      affected: 1,
+      cancelCount: 1,
+      protectedCount: 1,
+    });
+    expect(one.affected).toBe(
+      "1 open order includes Milk. It will be removed from it at a revised price; 1 left empty will be cancelled (not counted against the student).",
+    );
+    expect(one.protected).toBe(
+      "1 accepted order keeps Milk. If you can’t supply it, report it from the order.",
+    );
+    const many = unavailablePreviewText({
+      name: "Milk",
+      affected: 2,
+      cancelCount: 0,
+      protectedCount: 0,
+    });
+    expect(many.affected).toBe(
+      "2 open orders include Milk. It will be removed from them at a revised price.",
+    );
+    expect(many.protected).toBeNull();
+  });
+});

@@ -137,6 +137,7 @@ export type EditableProduct = {
   imageUrl: string | null;
   isPopular: boolean;
   active: boolean;
+  perishable: boolean;
   stockMode: "tracked" | "simple";
   onHand: number;
   reserved: number;
@@ -153,7 +154,7 @@ export async function getEditableProduct(
   const { data, error } = await supabase
     .from("products")
     .select(
-      "id, seller_id, name, description, pack_size, price_paise, barcode, category_id, diet, illustration, image_url, is_popular, active, inventory(stock_mode, on_hand, reserved, approved, is_available), product_menu_tags(menu_tag_id)",
+      "id, seller_id, name, description, pack_size, price_paise, barcode, category_id, diet, illustration, image_url, is_popular, active, perishable, inventory(stock_mode, on_hand, reserved, approved, is_available), product_menu_tags(menu_tag_id)",
     )
     .eq("id", productId)
     .eq("seller_id", sellerId)
@@ -174,6 +175,7 @@ export async function getEditableProduct(
     imageUrl: data.image_url,
     isPopular: data.is_popular,
     active: data.active,
+    perishable: Boolean(data.perishable),
     stockMode: (inv?.stock_mode as EditableProduct["stockMode"]) ?? "simple",
     onHand: Number(inv?.on_hand ?? 0),
     reserved: Number(inv?.reserved ?? 0),

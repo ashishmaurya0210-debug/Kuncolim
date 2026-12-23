@@ -302,6 +302,22 @@ export function ProductForm({
             In stock now
           </label>
         )}
+        {sellerKind === "mart" ? (
+          <label className="flex min-h-11 items-start gap-3 py-2">
+            <input
+              type="checkbox"
+              name="perishable"
+              defaultChecked={product?.perishable ?? false}
+              className="mt-0.5 size-5"
+            />
+            <span>
+              Perishable (fresh milk, bread, fruit…)
+              <span className="block text-sm text-muted">
+                Orders with this item can only be rescheduled to the next day&rsquo;s delivery.
+              </span>
+            </span>
+          </label>
+        ) : null}
         <label className="flex min-h-11 items-center gap-3">
           <input
             type="checkbox"

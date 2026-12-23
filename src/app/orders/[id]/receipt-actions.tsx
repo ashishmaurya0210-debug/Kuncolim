@@ -1,8 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { cancelSuborderAction, revealPinAction } from "@/modules/orders/actions";
+import { revealPinAction } from "@/modules/orders/actions";
 import { receiptLines, type ReceiptData } from "@/modules/orders/receipt";
 
 /** Private pickup PIN: fetched only when the student taps, held only in this component. */
@@ -45,61 +44,6 @@ export function PinReveal({ suborderId }: { suborderId: string }) {
       </button>
       {failed ? (
         <p className="mt-1 text-xs text-danger">Couldn&rsquo;t load the PIN. Try again.</p>
-      ) : null}
-    </div>
-  );
-}
-
-export function CancelPart({ suborderId, shopName }: { suborderId: string; shopName: string }) {
-  const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="min-h-11 rounded-xl px-2 text-sm font-semibold text-danger underline-offset-4 hover:underline"
-      >
-        Cancel this part
-      </button>
-    );
-  }
-  return (
-    <div className="space-y-2 rounded-xl border border-danger/30 bg-red-50 p-3 text-sm">
-      <p>Cancel the {shopName} part of this order? Other shops&rsquo; parts are not affected.</p>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() =>
-            startTransition(async () => {
-              const r = await cancelSuborderAction(suborderId);
-              if (r.status === "error") setMessage(r.message);
-              else {
-                setConfirming(false);
-                router.refresh();
-              }
-            })
-          }
-          className="min-h-10 rounded-lg bg-danger px-3 font-semibold text-white disabled:opacity-60"
-        >
-          {pending ? "Cancelling…" : "Yes, cancel"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirming(false)}
-          className="min-h-10 rounded-lg border border-line bg-white px-3 font-semibold"
-        >
-          Keep it
-        </button>
-      </div>
-      {message ? (
-        <p role="alert" className="text-danger">
-          {message}
-        </p>
       ) : null}
     </div>
   );

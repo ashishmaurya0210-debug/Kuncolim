@@ -8,6 +8,7 @@ import { defaultChoice } from "@/modules/orders/logic";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
 import { slotLabel } from "@/modules/runs/logic";
 import { getOpenRuns } from "@/modules/runs/queries";
+import { getDeliverySettings } from "@/modules/schedules/queries";
 import { getShopContext } from "@/modules/shop/context";
 import { CheckoutForm, type CheckoutSection } from "./checkout-form";
 
@@ -49,12 +50,13 @@ export default async function CheckoutPage() {
     );
   }
 
-  const [dropPoints, runs] = await Promise.all([
+  const [dropPoints, runs, settings] = await Promise.all([
     getDropPoints(market.id),
     getOpenRuns(
       market.id,
       martGroups.map((g) => g.seller.id),
     ),
+    getDeliverySettings(market.id),
   ]);
   const preferred = await getSelectedDropPoint(dropPoints);
   const now = new Date();
@@ -94,6 +96,10 @@ export default async function CheckoutPage() {
       </p>
       <CheckoutForm
         sections={sections}
+        terms={{
+          lateWindowMinutes: settings.late_cancel_window_minutes,
+          mistakeMinutes: settings.mistake_window_minutes,
+        }}
         foodShops={foodGroups.map((g) => ({
           name: g.seller.name,
           subtotalLabel: formatPaise(g.subtotalPaise),

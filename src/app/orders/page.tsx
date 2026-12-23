@@ -67,7 +67,7 @@ export default async function OrdersPage() {
                   Due at pickup:{" "}
                   {formatPaise(
                     o.suborders
-                      .filter((s) => s.status !== "cancelled")
+                      .filter((s) => ["confirmed", "approved", "ready"].includes(s.status))
                       .reduce((sum, s) => sum + s.codPaise, 0),
                   )}
                 </p>

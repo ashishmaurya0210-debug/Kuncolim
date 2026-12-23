@@ -79,34 +79,46 @@ Legend: ⚙️ = value lives in market settings or a policy version. ❓ = open 
 
 ## 7. Stock (§10)
 
-- R7.1 Quantities: **available**, **reserved** (held by a pending/confirmed suborder), **approved** (committed by the seller). Never negative.
+- R7.1 Quantities: **available**, **reserved** (held by a placed, not yet approved suborder), **approved** (committed at the run decision). Never negative.
 - R7.2 Reserve only available quantity in one transaction. Two students cannot claim the last unit.
-- R7.3 Seller **approval** moves a reservation to approved without deducting twice.
-- R7.4 Marking an item unavailable stops new sales. It removes the item from **unapproved** suborders (update totals, notify, refund any paid share, cancel a suborder that becomes empty). **Approved** quantities are protected; if the seller still cannot supply them, record a seller failure.
-- R7.5 Sellers update stock by one-tap toggle, search or barcode scan. Never substitute silently.
+- R7.3 The **run decision** approves every remaining active suborder of the run at once (no per-order approval before the order-by time). Approval moves the reservation to approved without deducting twice. Collection deducts approved units from stock on hand.
+- R7.4 Marking a product unavailable stops new sales. The seller first sees the open orders affected. On confirming, the product is removed from **unapproved** suborders at a revised price, totals and run progress update, and a suborder left empty is cancelled with no fault (refund any paid share). **Approved** quantities are protected: a seller who cannot supply them reports it, and an admin resolves it (item removed at a revised price, or the order cancelled) as a **seller failure**.
+- R7.5 Sellers update stock by one-tap toggle, search or barcode scan. Never substitute a different product without the student's consent. Handing over fresher units of the **same** product at the same price is not a substitution.
+- R7.6 Products can be marked **perishable** (data, editable by the seller and admin). Perishable orders can only be rescheduled by a student to the next day's delivery ⚙️ (`perishable_max_days` = 1).
 
-## 8. Seller workflow and pickup (§09–10, §18)
+## 8. Run decisions, seller workflow and pickup (§09–10, §18)
 
-- R8.1 Confirmed suborders appear to the seller as **awaiting approval**. Seller approves (commits stock) or, if eligible, reschedules (follows the student's fallback). Response timeout ⚙️ ❓ escalates to admin.
-- R8.2 **At cutoff** the server recalculates the total:
-  - at or above minimum → packing list for one-tap seller confirmation;
-  - below minimum → seller chooses **Deliver anyway**, **Move** (opted-in suborders move once ⚙️ `max_rollovers`; opted-out are cancelled and refunded) or **Cancel** (refund everything paid; no student fault).
-  - No valid next run → refund. Unresponsive seller → admin exception.
-- R8.3 A move keeps money and stock tied to the original suborder, updates both run totals, never charges again, and rotates the PIN.
-- R8.4 Food preparation starts only after **both** the 7-minute window and the run decision.
-- R8.5 Packing list: group by item/variant for picking and by drop point + order code for packing; quantities, extras and COD due; **never PINs**.
-- R8.6 **Pickup:** seller enters order code + PIN. Server checks seller, market, date, run, drop point, status and unused credential. Failed attempts limited ⚙️ (`pickup_pin_max_attempts`), then admin-controlled reset. On match, seller records the COD collected; handoff, COD receipt and PIN consumption commit together. Replay, wrong seller or cancelled order fail. Concurrent attempts produce one handoff.
-- R8.7 PIN: server-generated, cryptographically random, 4 digits with leading zeros (e.g. `0382`), stored as HMAC with a server secret, visible only to the signed-in owner, excluded from logs, notifications, seller lists and receipt images. Expire stale credentials; rotate on rollover.
-- R8.8 **No-show:** seller reports it; it counts against the student only after evidence review by admin. Admin can correct mistakes.
+- R8.1 **Next eligible run** (used by seller moves and student reschedules): the earliest later run of the same shop that serves the order's pickup point, is still before its own order-by time, and already exists in the booking window. With a 0-day booking window there is none.
+- R8.2 **At the order-by time** the server closes the run (checked every minute) and saves the active total; the snapshot is kept for audit even if orders later move. Orders can no longer be placed or cancelled the ordinary way.
+  - A run **must go** if it is a food run or holds an active order that the **shop moved into it**. A must-go run, or a run at or above its minimum, gets one-tap **Confirm and pack**.
+  - Below the minimum the seller chooses **Deliver anyway** or **Move**. The platform never decides. An undecided run appears on the admin **Exceptions** page; an admin may record the seller's decision after contacting the seller, with a reason (audited).
+  - A student's own reschedule never makes a run must-go.
+- R8.3 **Seller move** (minimum missed): orders whose student consented at checkout ("move my order") and that the shop has not moved before go once ⚙️ (`max_rollovers` = 1) to the next eligible run, keeping items, prices and stock, with a new PIN; both run totals update. All other orders in the run (no consent, or already moved once by the shop) are cancelled with no fault ("minimum not reached"); checkout states this outcome. **Move is unavailable** if a consenting order not yet moved by the shop has no eligible run — the whole run is then delivered. A seller move never uses the student's own reschedule and never affects customer quality. The student may cancel a shop-moved order without fault until the new run's order-by time.
+- R8.4 Food preparation starts only after **both** the 7-minute window and the run decision. Food orders are never moved or rescheduled (food rules: see §9, awaiting the owner's update).
+- R8.5 Packing list: group by item/variant for picking and by pickup point + order code for packing; quantities, extras and COD due; orders carried over from an earlier run are marked; **never PINs**.
+- R8.6 **Pickup:** the seller marks **Arrived** at each pickup point, then enters order code + PIN. The server checks seller, market, delivery date, run, status and an unused credential. The PIN works until midnight (Asia/Kolkata) of the delivery day. Failed attempts are limited ⚙️ (`pickup_pin_max_attempts` = 5), then the order is locked until an admin resets it (audited). On a match the seller sees the exact cash due and confirms it was received; handoff, cash receipt and PIN use commit together. Replay, wrong seller, cancelled, expired or rescheduled codes fail. Concurrent attempts produce one handoff.
+- R8.7 PIN: 4 digits with leading zeros (e.g. `0382`), derived on the server from a secret (never stored), visible only to the signed-in owner, excluded from logs, notifications, seller lists and receipt images. A new PIN is issued on every move or reschedule; the old one stops working at once.
+- R8.8 **No-show:** a seller can report it only after the delivery window ends and only if the seller marked Arrived at that pickup point. It counts against the student only after an admin verifies it; the admin sees the arrival time. A rejected report closes the order with no fault — a late or absent shop is never attributed to the student. Admins can correct mistakes.
+- R8.9 **Seller cancellation:** sellers request cancellation of an order or a whole run with a reason; an admin approves or rejects it. Approved → refund everything paid, release stock, invalidate the PIN, record a seller failure, no effect on customer quality.
 
-## 9. Cancellation (§09, §11–12)
+## 9. Cancellation and rescheduling (§09, §11–12)
 
-- R9.1 **Mart (COD pilot):** student cancels free until the run cutoff.
-- R9.2 **Food 7-minute window:** deadline = server-confirmed payment time + 420 s ⚙️ (`food_free_cancel_seconds`). A cancellation received **before** the deadline → full refund of the advance; restaurant gets ₹0. At or after → late policy.
-- R9.3 **Late food cancellation / no-show:** restaurant keeps the advance **only when enabled** — disabled until legal review ❓. Whether students can cancel after 7 minutes at all is ❓.
-- R9.4 **Seller cancellation, any time:** refund everything paid for that suborder, release stock, invalidate the PIN, no effect on customer quality.
-- R9.5 Cancelling one suborder never affects the others.
-- R9.6 Countdown is server-based and survives reloads.
+**Mart (COD pilot)**
+
+- R9.1 Each Mart suborder gets a **free-cancellation deadline** when placed: 30 minutes ⚙️ (`late_cancel_window_minutes`) before its run's order-by time, or 2 minutes ⚙️ (`mistake_window_minutes`) after placing if that is later — never after the order-by time. Later setting changes do not alter existing orders.
+- R9.2 Before the deadline: cancel free. From the deadline to the order-by time: cancel after a factual warning, recorded as **late**. After the order-by time: no ordinary cancellation.
+- R9.3 **Can't collect** is available from the free-cancellation deadline until the delivery window ends, while the order is not collected. Options: **send a friend** (with the order code and PIN), **reschedule once**, or **cancel** — recorded as late before the order-by time, as **after order-by** after it, or as **no reschedule possible** when no eligible run exists or the perishable rule blocks it.
+- R9.4 **Student reschedule:** once per Mart suborder, to the next eligible run (perishables: next day only). It keeps items, prices, discounts and stock (reserved or approved), issues a new PIN, updates both runs' live totals (the original run's snapshot stays), updates packing and gate lists, and records who, when, why and how late the notice was (before the order-by time, after the run decision, after the shop arrived). It is tracked separately from seller moves. Duplicate requests and conflicting pickups are blocked.
+- R9.5 After a student reschedule the order has **no cancel option**. Can't collect then offers send a friend, or an explicitly confirmed cancellation recorded as **cancelled after reschedule** (negative), whatever the new run's deadlines.
+- R9.6 **No fault** (never on the student's record): admin-approved seller cancellation, product unavailability, minimum not reached, a shop-moved order cancelled before its new order-by time, cancelling after the shop changed the order, schedule or pickup point changes, a rejected no-show report, platform or payment failure, admin-approved exceptions. Only the system or an admin can mark an event no-fault.
+- R9.7 Cancelling one suborder never affects the others. Late cancellations of several parts of one checkout count once in the student's record.
+- R9.8 Deadlines are measured by the server; countdowns survive reloads.
+
+**Food (awaiting the owner's update, 23 Dec)**
+
+- R9.9 7-minute window: deadline = server-confirmed payment time + 420 s ⚙️ (`food_free_cancel_seconds`). Cancelling before it → full refund of the advance; restaurant gets ₹0.
+- R9.10 No ordinary cancellation after the window; food is never rescheduled or moved; admin-approved seller cancellation → full refund at any time.
+- R9.11 What happens to the advance on a food no-show is open for Phase 6 ❓.
 
 ## 10. Seller transfer of the food advance (§12–13, §17)
 
@@ -126,9 +138,11 @@ Legend: ⚙️ = value lives in market settings or a policy version. ❓ = open 
 
 ## 12. Customer quality (§11)
 
-- R12.1 Record outcomes from day one: collected orders, cancellations (who, why, when; free vs late), **verified** no-shows. Exclude test orders, duplicates and seller-side failures.
-- R12.2 During the COD pilot no non-food advance is charged. Scoring formula, thresholds, starter-order count and baseline rate are ❓ and stay disabled until approved. Advance always 0–10%.
-- R12.3 The non-food forfeiture fee stays **disabled** until timing and legal basis are resolved ❓.
+- R12.1 Record outcomes from the first order: collected in the original slot, rescheduled then collected, free / late / after-order-by / no-reschedule-possible / after-reschedule cancellations, verified no-shows, no-fault events, and each reschedule's notice stage. Test accounts are excluded. Seller-side and platform failures are never attributed to the student.
+- R12.2 The 15-day pilot is **observation only**: no financial penalty, no behaviour-based advance, no account restriction, no automatic score. Warnings are factual and say the record has no effect during the pilot. Sellers never see student records.
+- R12.3 Pilot records are used for calibration and analysis only, never to penalise retrospectively.
+- R12.4 After the pilot review: design the score from real data (recent window: last 30 days, at most 20 suborders; lifetime totals shown to admins as context only) and decide any consequence after legal review. Nothing switches on automatically. Proposed direction: collected in the original slot positive; rescheduled then collected neutral; free cancellation none; late cancellation or no reschedule possible mildly negative; cancelled after the order-by time or after a reschedule negative; verified no-show strongly negative; seller moves and seller or platform failures none.
+- R12.5 During the COD pilot no non-food advance is charged; advance always 0–10% (P-NONFOOD). The non-food forfeiture fee stays **disabled** until timing and legal basis are resolved ❓.
 
 ## 13. Notifications (§19)
 
@@ -137,7 +151,7 @@ One message per event: confirmation, stock change, run decision, slot change, se
 ## 14. Access (§16, §18)
 
 - Students see only their own orders and permitted catalogue data.
-- Sellers see only their assigned suborders and the minimum pickup details; a different seller with the same code cannot open or verify it.
+- Sellers see only their assigned suborders and the minimum pickup details; a different seller with the same code cannot open or verify it. Sellers never see student behaviour records.
 - Admin actions are market-scoped and audited.
 - Nobody can promote their own role, change prices on an order, mark their own order delivered or claim a payment succeeded.
 

@@ -41,6 +41,7 @@ export const productFormSchema = z.object({
   imageUrl: z.union([z.url({ protocol: /^https$/ }), z.literal("").transform(() => null)]),
   isPopular: z.boolean(),
   active: z.boolean(),
+  perishable: z.boolean().default(false),
   stockMode: z.enum(["tracked", "simple"]),
   onHand: z.coerce.number().int().min(0, { error: "Quantity can't be negative." }).max(100_000),
   isAvailable: z.boolean(),

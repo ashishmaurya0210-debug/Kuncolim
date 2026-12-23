@@ -1,10 +1,10 @@
 # Testing
 
-| Layer          | Where                  | How to run                                                                                                                                                                                                                                      |
-| -------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit           | `tests/unit/*.test.ts` | `npm test` (also in CI)                                                                                                                                                                                                                         |
-| Database / RLS | `tests/db/*.sql`       | Paste into the Supabase SQL editor for `kuncolim-dev`. Each file raises on the first failure and rolls back (newer files end with a deliberate `ROLLBACK_OK …` error, which means pass).                                                        |
-| Browser        | `tests/e2e/*.py`       | Start the app (`npm run preview` or `npm run dev`), then `TEST_ACCOUNT_PASSWORD=… python3 tests/e2e/phase3_catalogue.py http://127.0.0.1:8787` and `tests/e2e/storefront.py` (Python Playwright + Pillow; optional `CHROME_PATH`, `SHOTS_DIR`). |
+| Layer          | Where                  | How to run                                                                                                                                                                                                                                                                                                          |
+| -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit           | `tests/unit/*.test.ts` | `npm test` (also in CI)                                                                                                                                                                                                                                                                                             |
+| Database / RLS | `tests/db/*.sql`       | Paste into the Supabase SQL editor for `kuncolim-dev`. Each file raises on the first failure and rolls back (newer files end with a deliberate `ROLLBACK_OK …` error, which means pass).                                                                                                                            |
+| Browser        | `tests/e2e/*.py`       | Start the app (`npm run preview` or `npm run dev`), then `TEST_ACCOUNT_PASSWORD=… python3 tests/e2e/phase3_catalogue.py http://127.0.0.1:8787`, and the same for `storefront.py`, `phase2_auth.py`, `phase4_checkout.py`, `phase5_fulfilment.py` (Python Playwright + Pillow; optional `CHROME_PATH`, `SHOTS_DIR`). |
 
 ## Dev test accounts (kuncolim-dev only)
 
@@ -18,7 +18,13 @@ Created directly in Auth with confirmed email; the password is shared privately 
 | `student2@kuncolim.test`, `student3@…`, `student4@…` | student (Phase 4 multi-student tests)               |
 | `24eee1007@nitgoa.ac.in`                             | student (owner's separate real-format test account) |
 
-Catalogue demo data: `supabase/seed_catalogue.sql` (fictional shops); demo delivery schedules: `supabase/seed_schedules.sql`. `tests/e2e/phase4_checkout.py` places real orders and cancels them all at the end, restoring stock, schedules, gates and settings. Between browser runs, clear the test users' `cart_items` and `last_workspace`, and set Cola and Classic Salted Chips back to available.
+Catalogue demo data: `supabase/seed_catalogue.sql` (fictional shops; also marks fresh items perishable); demo delivery schedules: `supabase/seed_schedules.sql`. `supabase/seed.sql` marks every `@kuncolim.test` profile `is_test`, so test accounts never appear in Student records or Pilot numbers.
+
+- `tests/e2e/phase4_checkout.py` places real orders and cancels them all at the end, restoring stock, schedules, gates and settings.
+- `tests/e2e/phase5_fulfilment.py` (about 20 minutes) uses its own pickup point, _Test gate (browser tests)_, switched on for the run and off at the end, and adds two one-day Kirana Store schedules served only there (minimum ₹999 for the Move, ₹10 for the pickup). Other students' checkout defaults to their own gate, so real orders don't land on the test deliveries. It waits for both order-by times, then cancels what is left, restores stock and switches the schedules off (each run leaves two _Off_ schedules on Kirana Store; delete them whenever you like). Run it after 00:05 IST and before about 22:30 IST, because a test delivery must end before midnight.
+- `tests/db/fulfilment.sql` moves run times inside its own transaction to simulate the clock, and rolls everything back.
+
+Between browser runs, clear the test users' `cart_items` and `last_workspace`, and set Cola and Classic Salted Chips back to available.
 
 Delete these before any production data is created. Never create them in production.
 
