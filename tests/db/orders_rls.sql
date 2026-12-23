@@ -119,7 +119,7 @@ begin
   if v_n <> 0 then raise exception 'FAIL: other student sees the suborder'; end if;
   if public.get_my_pin(v_sub) is not null then raise exception 'FAIL: other student got the PIN'; end if;
   begin
-    perform public.cancel_suborder(v_sub, 'not mine');
+    perform public.student_cancel_suborder(v_sub, 'ordinary', 'free', 'not mine');
     raise exception 'FAIL: other student cancelled';
   exception when no_data_found then null;
   end;
@@ -193,7 +193,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_s1, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select confirmed_value_paise into v_val from public.delivery_runs where id = v_run_k;
-  v_res := public.cancel_suborder(v_sub, 'changed my mind');
+  v_res := public.student_cancel_suborder(v_sub, 'ordinary', 'free', 'changed my mind');
   if v_res ->> 'status' <> 'cancelled' then raise exception 'FAIL: cancel (%)', v_res; end if;
   if public.get_my_pin(v_sub) is not null then raise exception 'FAIL: PIN still shown after cancel'; end if;
   if (select status from public.orders where id = v_order) <> 'confirmed' then

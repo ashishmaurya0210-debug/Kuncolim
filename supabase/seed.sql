@@ -12,6 +12,9 @@ values (
     'booking_days', 2,
     'min_cutoff_gap_minutes', 30,
     'max_rollovers', 1,
+    'late_cancel_window_minutes', 30,
+    'mistake_window_minutes', 2,
+    'perishable_max_days', 1,
     'seller_decision_minutes', null,
     'payment_hold_minutes', 15,
     'food_free_cancel_seconds', 420,
@@ -28,3 +31,7 @@ on conflict (slug) do nothing;
 insert into public.drop_points (market_id, name, sort_order)
 select id, v.name, v.ord from public.markets m, (values ('Hostel Gate 1', 1), ('Hostel Gate 2', 2)) v(name, ord)
 where m.slug = 'nit-goa' on conflict (market_id, name) do nothing;
+
+-- Dev test accounts (created in Auth; see docs/TESTING.md) are left out of behaviour records
+-- and pilot metrics (R12.1).
+update public.profiles set is_test = true where email like '%@kuncolim.test';

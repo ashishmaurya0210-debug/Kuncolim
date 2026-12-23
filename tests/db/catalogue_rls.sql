@@ -130,7 +130,13 @@ begin
   get diagnostics v_n = row_count;
   if v_n > 0 then raise exception 'FAIL: seller edited another shop'; end if;
 
-  update public.inventory set is_available = false where product_id = v_chips;
+  -- Availability changes only through set_product_availability (Phase 5, R7.4).
+  begin
+    update public.inventory set is_available = false where product_id = v_chips;
+    raise exception 'FAIL: availability changed directly';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.set_product_availability(v_chips, false, false);
   if (select is_available from public.inventory where product_id = v_chips) then
     raise exception 'FAIL: seller could not mark out of stock';
   end if;
@@ -168,7 +174,7 @@ begin
     raise exception 'FAIL: seller got a second role';
   exception when check_violation then null;
   end;
+  raise exception 'ROLLBACK_OK catalogue RLS: ok';
 end $$;
 
-select 'catalogue RLS: ok' as result;
 rollback;

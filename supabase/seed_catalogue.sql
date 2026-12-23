@@ -77,3 +77,11 @@ begin
   end loop;
 end
 $seed$;
+
+-- Perishable demo products (R7.6): fresh dairy, bread and all fruit reschedule to the next day only.
+update public.products p set perishable = true
+from public.sellers s
+where s.id = p.seller_id
+  and (s.slug = 'fresh-basket'
+       or (s.slug = 'kirana-store'
+           and p.name in ('Toned Milk', 'Fresh Curd', 'Farm Eggs', 'Malai Paneer', 'White Bread', 'Brown Bread', 'Pav Buns')));
