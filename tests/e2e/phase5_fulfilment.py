@@ -389,10 +389,10 @@ with sync_playwright() as p:
               card1.get_by_role("button", name="Deliver anyway").count() == 1
               and card1.get_by_role("button", name="Move", exact=True).count() == 1)
         card1.get_by_role("button", name="Move", exact=True).click()
-        card1.get_by_text(re.compile("order that agreed to move go to")).wait_for(timeout=15000)
+        card1.get_by_text(re.compile("order that agreed to move goes to")).wait_for(timeout=15000)
         mtext = card1.inner_text()
         check("Move preview: 1 moves to delivery 2, 1 is cancelled no-fault",
-              "1 order that agreed to move go to" in mtext and W2 in mtext and "1 order that didn’t agree" in mtext)
+              "1 order that agreed to move goes to" in mtext and W2 in mtext and "1 order that didn’t agree (or was already moved once) is cancelled" in mtext)
         yes = card1.get_by_role("button", name="Yes, move")
         check("Admin must give a reason first", yes.is_disabled())
         card1.get_by_label("Why are you deciding for the shop?").fill("Browser test: shop asked to move")

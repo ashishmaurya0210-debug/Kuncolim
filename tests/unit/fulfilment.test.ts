@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  decisionText,
+  moveBlockedText,
+  movePreviewText,
+  unavailablePreviewText,
+} from "@/modules/fulfilment/logic";
+import {
   CANCEL_KIND_LABELS,
   cancelWarning,
   carriedOverLabel,
@@ -193,5 +199,52 @@ describe("settings", () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain("late_cancel_window_minutes");
     expect(keys).toContain("pickup_pin_max_attempts");
+  });
+});
+
+describe("decision and out-of-stock wording", () => {
+  it("uses singular forms for one order", () => {
+    expect(decisionText("pack", 1)).toBe("Accept the order and pack it for this delivery.");
+    expect(decisionText("pack", 3)).toBe("Accept all 3 orders and pack them for this delivery.");
+    expect(decisionText("deliver_anyway", 1)).toMatch(
+      /^Deliver the order even though .* It is accepted now/,
+    );
+    expect(movePreviewText({ moving: 1, cancelling: 1, targets: "Today 5–6 PM" })).toBe(
+      "1 order that agreed to move goes to Today 5–6 PM with a new PIN. 1 order that didn’t agree (or was already moved once) is cancelled — not counted against the students.",
+    );
+    expect(movePreviewText({ moving: 2, cancelling: 0, targets: "Tomorrow 5–6 PM" })).toBe(
+      "2 orders that agreed to move go to Tomorrow 5–6 PM with a new PIN.",
+    );
+    expect(moveBlockedText(1)).toContain(
+      "1 order that agreed to move has no later delivery to its pickup point",
+    );
+    expect(moveBlockedText(2)).toContain(
+      "2 orders that agreed to move have no later delivery to their pickup point",
+    );
+  });
+
+  it("describes what out-of-stock does to open and accepted orders", () => {
+    const one = unavailablePreviewText({
+      name: "Milk",
+      affected: 1,
+      cancelCount: 1,
+      protectedCount: 1,
+    });
+    expect(one.affected).toBe(
+      "1 open order includes Milk. It will be removed from it at a revised price; 1 left empty will be cancelled (not counted against the student).",
+    );
+    expect(one.protected).toBe(
+      "1 accepted order keeps Milk. If you can’t supply it, report it from the order.",
+    );
+    const many = unavailablePreviewText({
+      name: "Milk",
+      affected: 2,
+      cancelCount: 0,
+      protectedCount: 0,
+    });
+    expect(many.affected).toBe(
+      "2 open orders include Milk. It will be removed from them at a revised price.",
+    );
+    expect(many.protected).toBeNull();
   });
 });

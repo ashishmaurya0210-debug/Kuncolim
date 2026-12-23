@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { type DecisionPreview, decideRunAction } from "@/modules/fulfilment/actions";
-import { type Decision, DECISION_LABELS } from "@/modules/fulfilment/logic";
+import {
+  type Decision,
+  DECISION_LABELS,
+  decisionText,
+  moveBlockedText,
+  movePreviewText,
+} from "@/modules/fulfilment/logic";
 import { dayLabel, formatWindow } from "@/modules/runs/logic";
 
 /**
@@ -87,33 +93,21 @@ export function DecisionPanel({
 
       {confirming ? (
         <div className="space-y-2 rounded-xl border border-line bg-surface p-3 text-sm">
-          {confirming === "pack" ? (
-            <p>Accept all {orderCount} orders and pack them for this delivery.</p>
-          ) : null}
-          {confirming === "deliver_anyway" ? (
-            <p>
-              Deliver all {orderCount} orders even though the total is below your minimum. They are
-              accepted now and you pack them for this delivery.
-            </p>
+          {confirming === "pack" || confirming === "deliver_anyway" ? (
+            <p>{decisionText(confirming, orderCount)}</p>
           ) : null}
           {confirming === "move" ? (
             preview ? (
               preview.available ? (
                 <p>
-                  {preview.moving
-                    ? `${preview.moving} order${preview.moving === 1 ? "" : "s"} that agreed to move go to ${targets} with a new PIN. `
-                    : ""}
-                  {preview.cancelling
-                    ? `${preview.cancelling} order${preview.cancelling === 1 ? "" : "s"} that didn’t agree (or were already moved once) are cancelled — not counted against the students.`
-                    : ""}
+                  {movePreviewText({
+                    moving: preview.moving,
+                    cancelling: preview.cancelling,
+                    targets: targets ?? "",
+                  })}
                 </p>
               ) : (
-                <p className="font-semibold text-danger">
-                  Move isn&rsquo;t possible: {preview.blocked} order
-                  {preview.blocked === 1 ? "" : "s"} that agreed to move{" "}
-                  {preview.blocked === 1 ? "has" : "have"} no later delivery to
-                  {preview.blocked === 1 ? " its" : " their"} pickup point. Deliver anyway instead.
-                </p>
+                <p className="font-semibold text-danger">{moveBlockedText(preview.blocked)}</p>
               )
             ) : (
               <p className="text-muted">Checking the next deliveries…</p>

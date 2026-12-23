@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { unavailablePreviewText } from "@/modules/fulfilment/logic";
 import {
   type AvailabilityPreview,
   setAvailabilityAction,
@@ -62,27 +63,25 @@ export function AvailabilityToggle({
           aria-label={`Mark ${name} out of stock`}
           className="w-72 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm"
         >
-          {preview.affected.length ? (
-            <>
-              <p>
-                {preview.affected.length} open order{preview.affected.length === 1 ? "" : "s"}{" "}
-                include {name}. It will be removed from{" "}
-                {preview.affected.length === 1 ? "it" : "them"} at a revised price
-                {preview.cancelCount
-                  ? `; ${preview.cancelCount} left empty will be cancelled (not counted against the student)`
-                  : ""}
-                .
-              </p>
-              <p className="text-muted">{preview.affected.map((a) => a.code).join(", ")}</p>
-            </>
-          ) : null}
-          {preview.protectedCount ? (
-            <p>
-              {preview.protectedCount} accepted order{preview.protectedCount === 1 ? "" : "s"} keep{" "}
-              {name}. If you can&rsquo;t supply {preview.protectedCount === 1 ? "it" : "them"},
-              report it from the order.
-            </p>
-          ) : null}
+          {(() => {
+            const t = unavailablePreviewText({
+              name,
+              affected: preview.affected.length,
+              cancelCount: preview.cancelCount,
+              protectedCount: preview.protectedCount,
+            });
+            return (
+              <>
+                {t.affected ? (
+                  <>
+                    <p>{t.affected}</p>
+                    <p className="text-muted">{preview.affected.map((a) => a.code).join(", ")}</p>
+                  </>
+                ) : null}
+                {t.protected ? <p>{t.protected}</p> : null}
+              </>
+            );
+          })()}
           <div className="flex gap-2">
             <button
               type="button"

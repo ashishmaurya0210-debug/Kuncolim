@@ -132,6 +132,70 @@ export const DECISION_LABELS: Record<Decision, string> = {
   move: "Move",
 };
 
+const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
+
+/** What a decision will do, shown before the shop (or an admin) confirms it. */
+export function decisionText(d: "pack" | "deliver_anyway", orderCount: number): string {
+  const one = orderCount === 1;
+  if (d === "pack") {
+    return one
+      ? "Accept the order and pack it for this delivery."
+      : `Accept all ${orderCount} orders and pack them for this delivery.`;
+  }
+  return one
+    ? "Deliver the order even though the total is below your minimum. It is accepted now and you pack it for this delivery."
+    : `Deliver all ${orderCount} orders even though the total is below your minimum. They are accepted now and you pack them for this delivery.`;
+}
+
+/** Move preview (R8.4): who moves where, who is cancelled no-fault. */
+export function movePreviewText(p: {
+  moving: number;
+  cancelling: number;
+  targets: string;
+}): string {
+  const parts: string[] = [];
+  if (p.moving) {
+    parts.push(
+      `${orders(p.moving)} that agreed to move ${p.moving === 1 ? "goes" : "go"} to ${p.targets} with a new PIN.`,
+    );
+  }
+  if (p.cancelling) {
+    const one = p.cancelling === 1;
+    parts.push(
+      `${orders(p.cancelling)} that didn’t agree (or ${one ? "was" : "were"} already moved once) ${one ? "is" : "are"} cancelled — not counted against the students.`,
+    );
+  }
+  return parts.join(" ");
+}
+
+export function moveBlockedText(blocked: number): string {
+  const one = blocked === 1;
+  return `Move isn’t possible: ${orders(blocked)} that agreed to move ${one ? "has" : "have"} no later delivery to ${one ? "its" : "their"} pickup point. Deliver anyway instead.`;
+}
+
+/** Out-of-stock preview (R7.4): what happens to open orders that include the item. */
+export function unavailablePreviewText(p: {
+  name: string;
+  affected: number;
+  cancelCount: number;
+  protectedCount: number;
+}): { affected: string | null; protected: string | null } {
+  const a = p.affected === 1;
+  const k = p.protectedCount === 1;
+  return {
+    affected: p.affected
+      ? `${p.affected} open order${a ? "" : "s"} ${a ? "includes" : "include"} ${p.name}. It will be removed from ${a ? "it" : "them"} at a revised price${
+          p.cancelCount
+            ? `; ${p.cancelCount} left empty will be cancelled (not counted against the student)`
+            : ""
+        }.`
+      : null,
+    protected: p.protectedCount
+      ? `${p.protectedCount} accepted order${k ? "" : "s"} ${k ? "keeps" : "keep"} ${p.name}. If you can’t supply ${k ? "it" : "them"}, report it from the order.`
+      : null,
+  };
+}
+
 type PackItem = { name: string; packSize: string | null; options: string[]; quantity: number };
 type PackOrder = {
   code: string;
