@@ -3,26 +3,28 @@
 - late-cancellation warning after the free window; Can't collect → reschedule once (new PIN),
   then only a recorded cancellation;
 - unavailability preview (an open order would lose the item) that the seller can back out of;
-- run closes at the order-by time; seller "Confirm and pack"; packing list;
-- an admin records the shop's Move: the consenting order moves (cancel no-fault later), the
-  other is cancelled no-fault;
-- pickup: Arrived first, wrong PIN counted, correct PIN shows the cash, one handoff when two
-  phones hand over at once; the student sees Collected;
+- runs close at the order-by time; an admin records the shop's Move (the consenting order moves
+  to the next delivery and can be cancelled no-fault; the other is cancelled no-fault);
+- the seller confirms and packs; pickup: Arrived first, a wrong PIN is counted, the right PIN
+  shows the cash, one handoff when two phones hand over at once; the student sees Collected;
 - admin Exceptions, Student records (no test accounts) and Pilot numbers screens.
 
 Usage: TEST_ACCOUNT_PASSWORD=… python3 tests/e2e/phase5_fulfilment.py http://127.0.0.1:8787
 Needs the dev seed and the @kuncolim.test accounts (seller@ runs Kirana Store).
 
-It adds two one-day test schedules — Kirana Store (minimum ₹10) and Paper Point (minimum ₹999),
-today only, Hostel Gate 1 only — and switches them off at the end. Orders of real students, the
-demo schedules and settings are not touched. Takes about 15 minutes: it waits for the order-by
-time. Refuses to start if the test delivery would run past midnight IST.
+Isolation: it uses its own pickup point "Test gate (browser tests)" (switched on for the test,
+off at the end) and two one-day Kirana Store test schedules served only there — delivery 1
+(minimum ₹999, for Move) and delivery 2 (minimum ₹10, for pickup). Checkout gives every other
+student a slot at their own gate by default, so real orders don't land on the test deliveries.
+Real orders, demo schedules and settings are not touched. Takes about 20 minutes (it waits for
+two order-by times) and refuses to start if a test delivery would end after midnight IST.
 """
 import os
 import re
 import sys
 import time
 import traceback
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import expect, sync_playwright
@@ -35,7 +37,7 @@ os.makedirs(SHOTS, exist_ok=True)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-GATE = "Hostel Gate 1"
+GATE = "Test gate (browser tests)"
 FALLBACK_GROUP = "If this delivery doesn’t reach its minimum"
 MOVE = "Move my order once to the shop’s next delivery"
 CANCEL = "Cancel this part (not counted against me)"
@@ -94,7 +96,7 @@ def empty_cart(page):
 
 
 def add(page, path, product):
-    page.goto(f"{BASE}{path}")
+    page.goto(f"{BASE}{path}?q={quote(product)}")
     with page.expect_response(lambda r: r.request.method == "POST"):
         page.get_by_role("button", name=f"Add {product} to cart").click()
     page.wait_for_load_state("networkidle")
@@ -177,16 +179,36 @@ def save_schedule_form(page, form, button):
     form.get_by_role("button", name=button).click()
     saved = page.get_by_role("status").filter(has_text="Schedule saved")
     dialog = form.get_by_role("alertdialog", name="Confirm schedule change")
-    for _ in range(40):
+    confirmed = False
+    for _ in range(60):
         if saved.count():
             return True
-        if dialog.count():
+        if dialog.count() and not confirmed:
             dialog.get_by_role("button", name="Save changes").click()
+            confirmed = True
         alert = form.get_by_role("alert")
         if alert.count():
             raise RuntimeError("Schedule not saved: " + alert.first.inner_text())
         page.wait_for_timeout(500)
     return saved.count() > 0
+
+
+def set_test_gate(page, on):
+    """Adds the test pickup point if needed and switches it on or off. Returns True when done."""
+    goto(page, f"{BASE}/admin/pickup-points")
+    if page.get_by_label(f"Name of {GATE}", exact=True).count() == 0:
+        if not on:
+            return True
+        page.get_by_label("New pickup point").fill(GATE)
+        page.get_by_role("button", name="Add", exact=True).click()
+        expect(page.get_by_label(f"Name of {GATE}", exact=True)).to_have_count(1, timeout=15000)
+    want = "on" if on else "off"
+    other = "off" if on else "on"
+    sw = page.get_by_role("switch", name=f"{GATE}: {other}")
+    if sw.count():
+        sw.click()
+    expect(page.get_by_role("switch", name=f"{GATE}: {want}")).to_have_count(1, timeout=15000)
+    return True
 
 
 def add_test_schedule(page, slug, minimum, day, cutoff, start, end):
@@ -235,15 +257,18 @@ def set_on_hand(seller, value):
 
 
 now = datetime.now(IST)
-cutoff = (now + timedelta(minutes=11)).replace(second=0, microsecond=0)
-start = cutoff + timedelta(minutes=30)  # the real 30-minute gap setting stays as it is
-end = start + timedelta(minutes=30)
-if end.date() != now.date():
-    print(f"The test delivery would end after midnight IST ({end:%H:%M}). Run after 00:05 IST.")
+c1 = (now + timedelta(minutes=12)).replace(second=0, microsecond=0)  # delivery 1 order-by
+c2 = c1 + timedelta(minutes=6)  # delivery 2 order-by
+GAP = timedelta(minutes=30)  # the real order-by gap setting stays as it is
+s1, s2 = c1 + GAP, c2 + GAP
+e1, e2 = s1 + timedelta(minutes=30), s2 + timedelta(minutes=30)
+if e2.date() != now.date():
+    print(f"A test delivery would end after midnight IST ({e2:%H:%M}). Run after 00:05 IST.")
     sys.exit(2)
 DAY = DAYS[now.isoweekday() - 1]
-WIN = window(start, end)
-print(f"Test deliveries today ({DAY}): order by {clock12(cutoff)}, deliver {WIN}", flush=True)
+W1, W2 = window(s1, e1), window(s2, e2)
+print(f"Test deliveries today ({DAY}) at {GATE}: 1) order by {clock12(c1)}, deliver {W1}; "
+      f"2) order by {clock12(c2)}, deliver {W2}", flush=True)
 
 with sync_playwright() as p:
     launch = {"args": ["--no-sandbox"]}
@@ -261,46 +286,49 @@ with sync_playwright() as p:
     admin = new_page("admin@kuncolim.test", laptop)
     seller = new_page("seller@kuncolim.test", phone)
     seller2 = new_page("seller@kuncolim.test", laptop)  # a second phone at the same gate
-    a = new_page("student@kuncolim.test", phone)  # collects with PIN
-    b = new_page("student2@kuncolim.test", laptop)  # agrees to move; shop moves it
+    a = new_page("student@kuncolim.test", phone)  # ₹10 order, collected with PIN
+    b = new_page("student2@kuncolim.test", laptop)  # agrees to move; the shop moves it
     c = new_page("student3@kuncolim.test", phone)  # no move; cancelled no-fault
     d = new_page("student4@kuncolim.test", laptop)  # late warning, reschedule, cancel
     for pg in (a, b, c, d):
         empty_cart(pg)
 
+    gate_on = False
     made = []
     orders = {}
     on_hand = None
     try:
-        # ── Setup: one-day test schedules (today, Gate 1 only) ──
-        for slug, minimum in (("kirana-store", "10"), ("paper-point", "999")):
-            ok = add_test_schedule(admin, slug, minimum, DAY, cutoff, start, end)
+        # ── Setup: test pickup point and two one-day schedules served only there ──
+        gate_on = set_test_gate(admin, True)
+        check("Admin switches the test pickup point on", gate_on)
+        for minimum, cut, st, en in (("999", c1, s1, e1), ("10", c2, s2, e2)):
+            ok = add_test_schedule(admin, "kirana-store", minimum, DAY, cut, st, en)
             if ok:
-                made.append((slug, minimum))
-            check(f"Admin adds a one-day test schedule for {slug}", ok)
+                made.append((minimum, cut))
+            check(f"Admin adds a one-day test schedule (minimum ₹{minimum})", ok)
         on_hand = int(quantity_field(seller).input_value())
 
-        # ── D orders first: free at first, late after 2 minutes ──
+        # ── D orders first on delivery 1: free at first, late after 2 minutes ──
         add(d, "/mart/groceries", "Cashew Cookies")
-        d_url, d_code = place_on_test_run(d, "Kirana Store", WIN, MOVE)
+        d_url, d_code = place_on_test_run(d, "Kirana Store", W1, MOVE)
         d_placed = datetime.now(IST)
         orders["d"] = (d, d_url)
         box = open_cancel(d, d_url)
         check("Right after ordering, cancelling is free", box is not None and "Free to cancel until" in box.inner_text())
         box.get_by_role("button", name="Keep it").click()
 
-        # ── A, B and C order on the test deliveries ──
-        add(a, "/mart/groceries", "Glucose Biscuits")  # ₹10 = the Kirana test minimum
-        a_url, a_code = place_on_test_run(a, "Kirana Store", WIN, MOVE)
+        # ── B and C on delivery 1, A (₹10) on delivery 2 ──
+        add(b, "/mart/groceries", "Instant Noodles")
+        b_url, b_code = place_on_test_run(b, "Kirana Store", W1, MOVE)
+        orders["b"] = (b, b_url)
+        add(c, "/mart/groceries", "Masala Chips")
+        c_url, c_code = place_on_test_run(c, "Kirana Store", W1, CANCEL)
+        orders["c"] = (c, c_url)
+        add(a, "/mart/groceries", "Glucose Biscuits")  # ₹10 = delivery 2's minimum
+        a_url, a_code = place_on_test_run(a, "Kirana Store", W2, MOVE)
         orders["a"] = (a, a_url)
         check("Receipt says the PIN works until midnight",
               "until midnight on the delivery day" in part(a).inner_text())
-        add(b, "/mart/stationery", "Eraser & Sharpener")
-        b_url, b_code = place_on_test_run(b, "Paper Point", WIN, MOVE)
-        orders["b"] = (b, b_url)
-        add(c, "/mart/stationery", "Black Gel Pen")
-        c_url, c_code = place_on_test_run(c, "Paper Point", WIN, CANCEL)
-        orders["c"] = (c, c_url)
         print(f"   orders: A {a_code}, B {b_code}, C {c_code}, D {d_code}", flush=True)
 
         wait_until(d_placed + timedelta(minutes=2, seconds=15), "D's free cancellation to end")
@@ -311,18 +339,20 @@ with sync_playwright() as p:
         d.screenshot(path=f"{SHOTS}/p5-late-warning-laptop.png", full_page=True)
         box.get_by_role("button", name="Keep it").click()
 
-        # ── D: Can't collect → reschedule once ──
+        # ── D: Can't collect → reschedule once, to delivery 2 ──
         old_pin = reveal_pin(d, d_url)
         part(d).get_by_role("button", name="Can’t collect?").click()
         panel = part(d).get_by_role("region", name="Can't collect this order")
+        ptext = panel.inner_text()
         check("Can't collect offers send a friend, reschedule and cancel",
-              all(t in panel.inner_text() for t in ("1. Send a friend", "2. Reschedule once", "3. Cancel")))
+              all(t in ptext for t in ("1. Send a friend", "2. Reschedule once", "3. Cancel")))
+        check("Reschedule offers the next delivery at the same gate", W2 in ptext)
         d.screenshot(path=f"{SHOTS}/p5-cant-collect-laptop.png", full_page=True)
         panel.get_by_role("button", name="Reschedule", exact=True).click()
         panel.get_by_role("button", name="Yes, reschedule").click()
         expect(part(d).get_by_text("You rescheduled this order (allowed once)")).to_be_visible(timeout=20000)
         goto(d, d_url)
-        check("Rescheduled order left the test delivery", WIN not in part(d).inner_text())
+        check("Rescheduled order moved to delivery 2", W2 in part(d).inner_text() and W1 not in part(d).inner_text())
         check("After rescheduling there is no ordinary cancel",
               part(d).get_by_role("button", name="Cancel this part", exact=True).count() == 0)
         new_pin = reveal_pin(d, d_url)
@@ -344,62 +374,67 @@ with sync_playwright() as p:
 
         # ── D cancels after rescheduling: recorded, with its own warning ──
         shown = cancel_part(d, d_url) or ""
-        check("Cancel after rescheduling warns it is recorded",
-              "already rescheduled this order" in shown)
+        check("Cancel after rescheduling warns it is recorded", "already rescheduled this order" in shown)
         goto(d, d_url)
         check("D's part shows Cancelled after rescheduling", "Cancelled after rescheduling" in part(d).inner_text())
 
-        # ── The order-by time passes: runs close and wait for the shop ──
-        wait_until(cutoff + timedelta(seconds=70), "the order-by time and the close job")
-        goto(a, a_url)
-        check("Student sees orders closed, waiting for the shop", "Waiting for the shop" in part(a).inner_text())
-        goto(seller, f"{BASE}/seller/orders")
-        card = seller.locator("article", has_text=WIN)
-        check("Seller is asked to decide the closed delivery", card.count() == 1)
-        check("At the minimum only Confirm and pack is offered",
-              card.get_by_role("button", name="Confirm and pack").count() == 1
-              and card.get_by_role("button", name="Move").count() == 0)
-        seller.screenshot(path=f"{SHOTS}/p5-seller-decide-phone.png", full_page=True)
-        card.get_by_role("button", name="Confirm and pack").click()
-        expect(seller.locator("article", has_text=WIN)).to_have_count(0, timeout=20000)
-        goto(a, a_url)
-        check("Student sees the shop accepted the order", "Accepted by the shop" in part(a).inner_text())
-
-        # ── Admin records Paper Point's Move ──
+        # ── Delivery 1 closes below its minimum; an admin records the shop's Move ──
+        wait_until(c1 + timedelta(seconds=70), "delivery 1's order-by time and the close job")
+        goto(b, b_url)
+        check("Student sees orders closed, waiting for the shop", "Waiting for the shop" in part(b).inner_text())
         goto(admin, f"{BASE}/admin/exceptions")
-        pcard = admin.locator("section[aria-labelledby='ex-runs'] li", has_text="Paper Point").filter(has_text=WIN)
-        check("Exceptions lists Paper Point's undecided test delivery", pcard.count() == 1)
-        pcard.get_by_role("button", name="Move", exact=True).click()
-        preview = pcard.get_by_text(re.compile("order that agreed to move go to"))
-        preview.wait_for(timeout=15000)
-        ptext = pcard.inner_text()
-        check("Move preview: 1 moves, 1 is cancelled no-fault",
-              "1 order that agreed to move go to" in ptext and "1 order that didn’t agree" in ptext)
-        yes = pcard.get_by_role("button", name="Yes, move")
+        card1 = admin.locator("section[aria-labelledby='ex-runs'] li", has_text="Kirana Store").filter(has_text=W1)
+        check("Exceptions lists the undecided delivery 1", card1.count() == 1)
+        check("Below the minimum: Deliver anyway or Move",
+              card1.get_by_role("button", name="Deliver anyway").count() == 1
+              and card1.get_by_role("button", name="Move", exact=True).count() == 1)
+        card1.get_by_role("button", name="Move", exact=True).click()
+        card1.get_by_text(re.compile("order that agreed to move go to")).wait_for(timeout=15000)
+        mtext = card1.inner_text()
+        check("Move preview: 1 moves to delivery 2, 1 is cancelled no-fault",
+              "1 order that agreed to move go to" in mtext and W2 in mtext and "1 order that didn’t agree" in mtext)
+        yes = card1.get_by_role("button", name="Yes, move")
         check("Admin must give a reason first", yes.is_disabled())
-        pcard.get_by_label("Why are you deciding for the shop?").fill("Browser test: shop asked to move")
+        card1.get_by_label("Why are you deciding for the shop?").fill("Browser test: shop asked to move")
         admin.screenshot(path=f"{SHOTS}/p5-admin-move-laptop.png", full_page=True)
         yes.click()
-        expect(pcard).to_have_count(0, timeout=20000)
+        expect(card1).to_have_count(0, timeout=20000)
 
         goto(c, c_url)
         check("C (no move) is cancelled, not counted against them",
               "not counted against you: The delivery did not reach its minimum" in part(c).inner_text())
         goto(b, b_url)
-        check("B sees the shop moved the order, with a new PIN",
-              "The shop moved this order here" in part(b).inner_text() and WIN not in part(b).inner_text())
+        btext = part(b).inner_text()
+        check("B sees the shop moved the order to delivery 2, with a new PIN",
+              "The shop moved this order here" in btext and W2 in btext)
         shown = cancel_part(b, b_url) or ""
         check("B can cancel the moved order without it counting", "not counted against you" in shown)
 
+        # ── Delivery 2 closes at its minimum: the seller confirms and packs ──
+        wait_until(c2 + timedelta(seconds=70), "delivery 2's order-by time and the close job")
+        goto(a, a_url)
+        check("A sees orders closed, waiting for the shop", "Waiting for the shop" in part(a).inner_text())
+        goto(seller, f"{BASE}/seller/orders")
+        card2 = seller.locator("article", has_text=W2)
+        check("Seller is asked to decide delivery 2", card2.count() == 1)
+        check("Only Confirm and pack is offered",
+              card2.get_by_role("button", name="Confirm and pack").count() == 1
+              and card2.get_by_role("button", name="Move").count() == 0)
+        seller.screenshot(path=f"{SHOTS}/p5-seller-decide-phone.png", full_page=True)
+        card2.get_by_role("button", name="Confirm and pack").click()
+        expect(seller.locator("article", has_text=W2)).to_have_count(0, timeout=20000)
+        goto(a, a_url)
+        check("Student sees the shop accepted the order", "Accepted by the shop" in part(a).inner_text())
+
         # ── Packing list ──
         goto(seller, f"{BASE}/seller/orders")
-        run_li = seller.locator("section[aria-labelledby='runs'] > ul > li", has_text=WIN)
+        run_li = seller.locator("section[aria-labelledby='runs'] > ul > li", has_text=W2)
         run_li.get_by_role("link", name=re.compile("Packing list")).click()
         seller.wait_for_url(re.compile(r"/seller/orders/[0-9a-f-]{36}"))
         seller.wait_for_load_state("networkidle")
-        ptext = seller.locator("main").inner_text()
+        ktext = seller.locator("main").inner_text()
         check("Packing list has the item and the order code",
-              "Glucose Biscuits" in ptext and a_code in ptext and "Pack one bag per order" in ptext)
+              "Glucose Biscuits" in ktext and a_code in ktext and "Pack one bag per order" in ktext)
         seller.screenshot(path=f"{SHOTS}/p5-packing-phone.png", full_page=True)
         seller.get_by_role("link", name=re.compile("Go to pickup")).click()
         seller.wait_for_url(re.compile(r"/seller/pickup"))
@@ -419,14 +454,15 @@ with sync_playwright() as p:
             status.wait_for(timeout=15000)
             return status.inner_text()
 
-        check("Before Arrived, the PIN check asks to tap Arrived", "Tap Arrived at Hostel Gate 1 first" in try_pin(seller, pin))
+        check("Before Arrived, the PIN check asks to tap Arrived", f"Tap Arrived at {GATE} first" in try_pin(seller, pin))
         seller.get_by_role("button", name=f"I have arrived at {GATE}").click()
-        expect(seller.get_by_text(re.compile(f"Arrived at {GATE} at"))).to_be_visible(timeout=20000)
+        expect(seller.get_by_text(f"Arrived at {GATE} at")).to_be_visible(timeout=20000)
         goto(a, a_url)
         check("Student sees the shop is at the gate", "Ready at the pickup point" in part(a).inner_text())
         goto(seller, pickup_url)
         wrong = f"{(int(pin) + 1) % 10000:04d}"
         check("A wrong PIN is refused and counted", "Wrong PIN. 4 tries left" in try_pin(seller, wrong))
+        goto(seller, pickup_url)
         goto(seller2, pickup_url)
         ok1 = try_pin(seller, pin)
         ok2 = try_pin(seller2, pin)
@@ -448,8 +484,7 @@ with sync_playwright() as p:
               and sum("already collected" in o for o in outcomes) == 1)
         goto(a, a_url)
         atext = part(a).inner_text()
-        check("Student sees Collected, paid at pickup",
-              "Collected at" in atext and "Paid at pickup (cash)" in atext)
+        check("Student sees Collected, paid at pickup", "Collected at" in atext and "Paid at pickup (cash)" in atext)
         check("No PIN button after collection", part(a).get_by_role("button", name="Show pickup PIN").count() == 0)
         a.screenshot(path=f"{SHOTS}/p5-collected-phone.png", full_page=True)
 
@@ -476,7 +511,7 @@ with sync_playwright() as p:
         traceback.print_exc()
         check("Test ran to the end without an error", False)
     finally:
-        # ── Clean up: cancel what is still open, restore stock, switch the test schedules off ──
+        # ── Clean up: cancel what is still open, restore stock, switch the test schedules and gate off ──
         for key, (pg, url) in orders.items():
             try:
                 cancel_part(pg, url)
@@ -492,12 +527,19 @@ with sync_playwright() as p:
                 set_on_hand(seller, on_hand)
         except Exception as e:
             print(f"   cleanup: stock: {e}", flush=True)
-        for slug, minimum in made:
+        for minimum, cut in made:
             try:
-                check(f"Test schedule for {slug} switched off", switch_off_test_schedule(admin, slug, minimum, cutoff))
+                check(f"Test schedule (minimum ₹{minimum}) switched off",
+                      switch_off_test_schedule(admin, "kirana-store", minimum, cut))
             except Exception as e:
-                print(f"   cleanup: schedule {slug}: {e}", flush=True)
-                check(f"Test schedule for {slug} switched off", False)
+                print(f"   cleanup: schedule ₹{minimum}: {e}", flush=True)
+                check(f"Test schedule (minimum ₹{minimum}) switched off", False)
+        if gate_on:
+            try:
+                check("Test pickup point switched off", set_test_gate(admin, False))
+            except Exception as e:
+                print(f"   cleanup: test gate: {e}", flush=True)
+                check("Test pickup point switched off", False)
         for pg in (a, b, c, d):
             try:
                 empty_cart(pg)
