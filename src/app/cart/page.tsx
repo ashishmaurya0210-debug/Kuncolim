@@ -106,9 +106,19 @@ export default async function CartPage() {
         </span>
         <span className="text-lg font-bold">{formatPaise(cart.totalPaise)}</span>
       </div>
-      <p className="text-center text-sm text-muted">
-        Delivery slots, drop points and checkout open with the first delivery runs.
-      </p>
+      {cart.groups.some((g) => g.seller.kind === "mart") ? (
+        <Link
+          href="/checkout"
+          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-action px-5 text-base font-semibold text-action-foreground"
+        >
+          Proceed to checkout
+        </Link>
+      ) : null}
+      {cart.groups.some((g) => g.seller.kind === "restaurant") ? (
+        <p className="text-center text-sm text-muted">
+          Food Court ordering opens with online payment. Food stays in your cart until then.
+        </p>
+      ) : null}
     </div>
   );
 }

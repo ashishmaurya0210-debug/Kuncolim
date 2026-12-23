@@ -7,7 +7,14 @@ import { workspaceFromPath } from "@/lib/workspace";
 /** Phones: keep View cart within reach at the bottom when the cart has items (brief §03). */
 export function ViewCartBar({ count, totalLabel }: { count: number; totalLabel: string }) {
   const pathname = usePathname();
-  if (count === 0 || pathname.startsWith("/cart") || workspaceFromPath(pathname)) return null;
+  if (
+    count === 0 ||
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/orders") ||
+    workspaceFromPath(pathname)
+  )
+    return null;
   if (/^\/food\/[^/]+\/[^/]+/.test(pathname)) return null; // dish page has its own add bar
 
   return (

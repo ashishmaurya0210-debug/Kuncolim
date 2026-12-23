@@ -16,6 +16,7 @@ import {
 } from "@/modules/catalogue/queries";
 import { SORT_KEYS, SORT_LABELS } from "@/modules/catalogue/types";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
+import { getRunSummaries } from "@/modules/runs/queries";
 import { getShopContext } from "@/modules/shop/context";
 
 export async function generateMetadata({
@@ -70,9 +71,13 @@ export default async function DepartmentPage({
   const sort = parseSort(sp.sort);
   const seller = department.seller;
 
-  const [categories, products] = seller
-    ? await Promise.all([getSellerCategories(seller.id), getSellerProducts(seller.id)])
-    : [[], []];
+  const [categories, products, runs] = seller
+    ? await Promise.all([
+        getSellerCategories(seller.id),
+        getSellerProducts(seller.id),
+        getRunSummaries(market.id, [seller.id], dropPoint?.id ?? null, market.timezone),
+      ])
+    : [[], [], new Map()];
 
   const activeCategory = categories.find((c) => c.slug === cat);
   let visible = products;
@@ -160,7 +165,7 @@ export default async function DepartmentPage({
               isOpen={seller.isOpen}
               dropPointName={dropPoint?.name ?? null}
               imageUrl={seller.imageUrl}
-              run={null}
+              run={runs.get(seller.id) ?? null}
             />
 
             <div className="flex gap-2 md:gap-6">
