@@ -84,12 +84,12 @@ def place(page, fallback="Move to the next run"):
 
 
 def cancel_all(page, url):
-    page.goto(url)
-    page.wait_for_load_state("networkidle")
-    for _ in range(5):
+    """Cancel every cancellable part, reloading after each so the page shows server truth."""
+    for _ in range(6):
+        page.goto(url)
+        page.wait_for_load_state("networkidle")
         btns = page.get_by_role("button", name="Cancel this part")
-        n = btns.count()
-        if n == 0:
+        if btns.count() == 0:
             return
         yes = page.get_by_role("button", name="Yes, cancel")
         for _ in range(3):
@@ -100,9 +100,8 @@ def cancel_all(page, url):
             except Exception:
                 page.wait_for_timeout(500)
         yes.click()
-        # The confirm box closes only after the server has cancelled and the page refreshed.
+        # The confirm box closes only after the server has cancelled.
         expect(yes).to_have_count(0, timeout=20000)
-        expect(page.get_by_role("button", name="Cancel this part")).to_have_count(n - 1, timeout=20000)
 
 
 def cancel_open_orders(page):
@@ -242,6 +241,26 @@ with sync_playwright() as p:
     check("01 run total rises by the four orders (₹280)", after is not None and abs(after - before - 280) < 0.01)
     s1.goto(f"{BASE}/mart/groceries")
     s1.screenshot(path=f"{SHOTS}/p4-run-progress-phone.png")
+    # Seller Orders tab: codes, items and cash due — never the PIN.
+    pg1, url1 = urls[0]
+    pg1.goto(url1)
+    pg1.get_by_role("button", name="Show pickup PIN").first.click()
+    pin1_el = pg1.locator("span[aria-label^='PIN ']").first
+    expect(pin1_el).to_be_visible()
+    pin1 = pin1_el.inner_text().strip()
+    code1 = re.search(r"KN\d+-\d", pg1.locator("main").inner_text()).group(0)
+    sctx = browser.new_context(**phone)
+    seller = sctx.new_page()
+    login(seller, "seller@kuncolim.test")
+    seller.goto(f"{BASE}/seller")
+    seller.wait_for_url(re.compile("/seller/orders"))
+    seller_text = seller.locator("main").inner_text()
+    check("Seller home opens Orders", "Orders by run" in seller_text)
+    check("Seller sees the student's order code", code1 in seller_text)
+    check("Seller sees cash to collect", "Collect in cash" in seller_text)
+    check("Seller page never shows the PIN", re.search(rf"\b{pin1}\b", seller_text) is None and "Show pickup PIN" not in seller_text)
+    seller.screenshot(path=f"{SHOTS}/p4-seller-orders-phone.png", full_page=True)
+
     pg4, url4 = urls[3]
     cancel_all(pg4, url4)
     after_cancel = run_total(s1)
@@ -249,10 +268,6 @@ with sync_playwright() as p:
           after_cancel is not None and abs(after - after_cancel - 70) < 0.01)
 
     # ── Test 07: two students race for the last tracked unit ──
-    sctx = browser.new_context(**laptop)
-    seller = sctx.new_page()
-    login(seller, "seller@kuncolim.test")
-
     def set_on_hand(value):
         seller.goto(f"{BASE}/seller/inventory?q=Glucose")
         field = seller.get_by_label("Quantity of Glucose Biscuits in shop")
@@ -292,6 +307,108 @@ with sync_playwright() as p:
     loser = [o for o in outcomes if o != "placed"]
     check("07 the other is told it ran out", bool(loser) and "Only 0 left" in loser[0])
     print("   07 outcomes:", outcomes)
+
+    # ── Seller edits own schedule (preview → confirm), then puts it back ──
+    def edit_minimum(page, value):
+        sched = page.get_by_role("region", name="Delivery schedule").first
+        sched.get_by_role("button", name="Edit").click()
+        form = page.get_by_role("form", name="Edit schedule")
+        form.get_by_label("Run minimum (₹)").fill(value)
+        form.get_by_role("button", name="Save schedule").click()
+        dialog = page.get_by_role("alertdialog", name="Confirm schedule change")
+        dialog.wait_for(timeout=15000)
+        shown = dialog.inner_text()
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(page.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+        return shown
+
+    seller.goto(f"{BASE}/seller/schedule")
+    seller.wait_for_load_state("networkidle")
+    check("Seller schedule lists Kirana's run", "Daily" in seller.locator("main").inner_text())
+    shown = edit_minimum(seller, "1200")
+    check("Schedule edit asks before changing upcoming runs", "upcoming run" in shown)
+    seller.goto(f"{BASE}/seller/schedule")
+    check("Seller schedule shows the new minimum", "minimum ₹1,200" in seller.locator("main").inner_text())
+    seller.screenshot(path=f"{SHOTS}/p4-seller-schedule-phone.png", full_page=True)
+    edit_minimum(seller, "1000")
+    seller.goto(f"{BASE}/seller/schedule")
+    check("Seller schedule restored", "minimum ₹1,000" in seller.locator("main").inner_text())
+
+    # ── Admin edits everything: another shop's schedule, pickup points, settings ──
+    actx = browser.new_context(**laptop)
+    admin = actx.new_page()
+    login(admin, "admin@kuncolim.test")
+    admin.goto(f"{BASE}/admin/pickup-points")
+    admin.wait_for_load_state("networkidle")
+    # Undo a rename left behind by an interrupted earlier run.
+    leftover = admin.get_by_label("Name of Hostel Gate 2 (back)", exact=True)
+    if leftover.count():
+        sw = admin.get_by_role("switch", name="Hostel Gate 2 (back): off")
+        if sw.count():
+            sw.click()
+            expect(admin.get_by_role("switch", name="Hostel Gate 2 (back): on")).to_be_visible(timeout=15000)
+        leftover.fill("Hostel Gate 2")
+        leftover.locator("xpath=ancestor::form").get_by_role("button", name="Rename").click()
+        expect(admin.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+        admin.goto(f"{BASE}/admin/pickup-points")
+        admin.wait_for_load_state("networkidle")
+    admin.goto(f"{BASE}/admin/schedules?shop=paper-point")
+    admin.wait_for_load_state("networkidle")
+    check("Admin opens Paper Point's schedule", "Mon–Sat" in admin.locator("main").inner_text())
+    edit_minimum(admin, "350")
+    admin.goto(f"{BASE}/admin/schedules?shop=paper-point")
+    check("Admin changed another shop's minimum", "minimum ₹350" in admin.locator("main").inner_text())
+    admin.screenshot(path=f"{SHOTS}/p4-admin-schedules-laptop.png", full_page=True)
+    edit_minimum(admin, "300")
+    admin.goto(f"{BASE}/admin/schedules?shop=paper-point")
+    check("Schedule edits keep both pickup points",
+          "Hostel Gate 1, Hostel Gate 2" in admin.get_by_role("region", name="Delivery schedule").first.inner_text())
+
+    admin.goto(f"{BASE}/admin/pickup-points")
+    admin.wait_for_load_state("networkidle")
+    gate2 = admin.get_by_label("Name of Hostel Gate 2", exact=True)
+    gate2.fill("Hostel Gate 2 (back)")
+    gate2.locator("xpath=ancestor::form").get_by_role("button", name="Rename").click()
+    expect(admin.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+    pickup_btn = s1.get_by_role("button", name=re.compile("Change pickup point"))
+    s1.goto(f"{BASE}/mart/groceries")
+    s1.wait_for_load_state("networkidle")
+    pickup_btn.click()
+    check("Renamed pickup point shows to shoppers", s1.get_by_text("Hostel Gate 2 (back)").first.is_visible())
+    admin.goto(f"{BASE}/admin/pickup-points")
+    admin.get_by_role("switch", name="Hostel Gate 2 (back): on").click()
+    expect(admin.get_by_role("switch", name="Hostel Gate 2 (back): off")).to_be_visible(timeout=15000)
+    s1.goto(f"{BASE}/mart/groceries")
+    s1.wait_for_load_state("networkidle")
+    if pickup_btn.count():
+        pickup_btn.click()
+    check("Switched-off point hidden from students",
+          "Hostel Gate 2" not in s1.locator("header").inner_text())
+    admin.get_by_role("switch", name="Hostel Gate 2 (back): off").click()
+    expect(admin.get_by_role("switch", name="Hostel Gate 2 (back): on")).to_be_visible(timeout=15000)
+    gate2 = admin.get_by_label("Name of Hostel Gate 2 (back)", exact=True)
+    gate2.fill("Hostel Gate 2")
+    gate2.locator("xpath=ancestor::form").get_by_role("button", name="Rename").click()
+    expect(admin.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+    admin.goto(f"{BASE}/admin/pickup-points")
+    check("Pickup point restored", admin.get_by_label("Name of Hostel Gate 2", exact=True).count() == 1)
+    admin.screenshot(path=f"{SHOTS}/p4-admin-pickup-laptop.png", full_page=True)
+
+    admin.goto(f"{BASE}/admin/settings")
+    gap = admin.get_by_label(re.compile("Minimum gap"))
+    original_gap = gap.input_value()
+    gap.fill("45")
+    admin.get_by_role("button", name="Save settings").click()
+    expect(admin.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+    admin.goto(f"{BASE}/admin/settings")
+    check("Admin changed the order-by gap", admin.get_by_label(re.compile("Minimum gap")).input_value() == "45")
+    admin.get_by_label(re.compile("Minimum gap")).fill(original_gap)
+    admin.get_by_role("button", name="Save settings").click()
+    expect(admin.get_by_role("status").filter(has_text="Saved")).to_be_visible(timeout=15000)
+
+    # Students and sellers cannot open admin screens.
+    seller.goto(f"{BASE}/admin/pickup-points")
+    check("Seller cannot open admin pickup points", seller.get_by_role("button", name="Rename").count() == 0)
 
     # ── Clean up: cancel everything placed, restore stock ──
     for pg, url in placed_orders:

@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Exceptions, orders, money, coupons and audit arrive in later phases.
+// Exceptions, money, coupons and audit arrive in later phases.
 const items = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/sellers", label: "Sellers" },
+  { href: "/admin/schedules", label: "Schedules" },
+  { href: "/admin/pickup-points", label: "Pickup points" },
+  { href: "/admin/settings", label: "Settings" },
   { href: "/admin/ads", label: "Ads" },
 ];
 
@@ -17,14 +20,14 @@ export function AdminNav() {
     <nav aria-label="Admin sections" className="md:w-52 md:shrink-0">
       <ul className="flex gap-2 overflow-x-auto md:sticky md:top-20 md:flex-col">
         {items.map((i) => {
-          const active = pathname === i.href;
+          const active = i.href === "/admin" ? pathname === i.href : pathname.startsWith(i.href);
           return (
             <li key={i.href}>
               <Link
                 href={i.href}
                 aria-current={active ? "page" : undefined}
                 className={
-                  "flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold " +
+                  "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-4 text-sm font-semibold " +
                   (active ? "bg-[#172918] text-white" : "border border-line bg-white")
                 }
               >

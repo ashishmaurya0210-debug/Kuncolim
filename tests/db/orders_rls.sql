@@ -245,3 +245,64 @@ begin
 
   raise exception 'ROLLBACK_OK orders RLS: ok';
 end $$;
+
+-- Admin settings and pickup points (rolled back the same way).
+do $$
+declare
+  v_market  uuid := (select id from public.markets where slug = 'nit-goa');
+  v_student uuid := (select id from public.profiles where email = 'student@kuncolim.test');
+  v_seller  uuid := (select id from public.profiles where email = 'seller@kuncolim.test');
+  v_admin   uuid := (select id from public.profiles where email = 'admin@kuncolim.test');
+  v_gate    uuid;
+  v_res     jsonb;
+  v_days    int;
+begin
+  foreach v_res in array array[
+    jsonb_build_object('u', v_student), jsonb_build_object('u', v_seller)] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', v_res ->> 'u', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      perform public.admin_set_delivery_settings(v_market, 5, 30);
+      raise exception 'FAIL: non-admin changed delivery settings';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.admin_save_drop_point(v_market, null, 'Sneaky Gate', true, null);
+      raise exception 'FAIL: non-admin added a pickup point';
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+  end loop;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  v_res := public.admin_set_delivery_settings(v_market, 4, 45);
+  if (public.get_delivery_settings(v_market) ->> 'booking_days')::int <> 4 then
+    raise exception 'FAIL: booking window not saved';
+  end if;
+  begin
+    perform public.admin_set_delivery_settings(v_market, 99, 30);
+    raise exception 'FAIL: out-of-range booking window accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  v_gate := public.admin_save_drop_point(v_market, null, 'Library Gate', true, null);
+  perform public.admin_save_drop_point(v_market, v_gate, 'Library Gate (north)', false, null);
+  begin
+    perform public.admin_save_drop_point(v_market, null, 'hostel gate 1', true, null);
+    raise exception 'FAIL: duplicate pickup point name accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  reset role;
+
+  -- A longer window creates runs further ahead.
+  select max(run_date) - (now() at time zone 'Asia/Kolkata')::date into v_days
+  from public.delivery_runs where market_id = v_market;
+  if v_days < 4 then raise exception 'FAIL: runs not extended to the new window (% days)', v_days; end if;
+  if (select active from public.drop_points where id = v_gate) then raise exception 'FAIL: gate not switched off'; end if;
+  if (select count(*) from public.audit_logs where entity_id in (v_gate::text, v_market::text)
+        and action in ('drop_point.create', 'drop_point.update', 'settings.delivery')) < 3 then
+    raise exception 'FAIL: admin changes not audited';
+  end if;
+
+  raise exception 'ROLLBACK_OK admin settings: ok';
+end $$;
