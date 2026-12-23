@@ -6,7 +6,14 @@ import { Suspense, useEffect } from "react";
 import { MODE_LABELS, MODE_PATHS, modeFromPath, type ShopMode } from "@/lib/mode";
 import { workspaceFromPath } from "@/lib/workspace";
 import { CONTAINER } from "@/lib/layout";
-import { CartIcon, FoodIcon, HeartIcon, ReceiptIcon, StoreIcon } from "@/components/icons";
+import {
+  CartIcon,
+  FoodIcon,
+  HeartIcon,
+  ReceiptIcon,
+  StoreIcon,
+  UserIcon,
+} from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { HeaderSearch } from "@/components/header/header-search";
 import { PickupSelector } from "@/components/header/pickup-selector";
@@ -43,11 +50,15 @@ function AccountLink({ initials, dark }: { initials: string | null; dark?: boole
       {initials}
     </Link>
   ) : (
+    // Phones: a round person icon (same size as the initials circle) so the top row
+    // never wraps; the word "Sign in" from 640 px up.
     <Link
       href="/login"
-      className="flex min-h-11 shrink-0 items-center rounded-xl bg-white px-3 text-sm font-semibold text-foreground ring-1 ring-black/10 md:min-h-[52px] md:px-5"
+      aria-label="Sign in"
+      className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-foreground ring-1 ring-black/10 sm:flex sm:size-auto sm:min-h-11 sm:items-center sm:rounded-xl sm:px-3 sm:text-sm sm:font-semibold md:min-h-[52px] md:px-5"
     >
-      Sign in
+      <UserIcon className="size-5 sm:hidden" />
+      <span className="hidden sm:inline">Sign in</span>
     </Link>
   );
 }
@@ -99,7 +110,7 @@ export function SiteHeader({
     <>
       <header className="sticky top-0 z-40 bg-header text-header-foreground shadow-sm">
         <div
-          className={`${CONTAINER} flex flex-wrap items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:h-24 md:flex-nowrap md:gap-3 md:py-0 xl:gap-6`}
+          className={`${CONTAINER} grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:flex md:h-24 md:gap-3 md:py-0 xl:gap-6`}
         >
           <Link
             href={MODE_PATHS[mode]}
@@ -123,14 +134,14 @@ export function SiteHeader({
             </div>
           ) : null}
 
-          {/* One search box: its own row on phones, centred in the bar on laptops. */}
-          <div className="order-last min-w-0 basis-full md:order-none md:mx-auto md:max-w-[700px] md:flex-1 md:basis-auto">
+          {/* One search box: its own full-width row on phones, centred in the bar on laptops. */}
+          <div className="col-span-3 row-start-2 min-w-0 md:mx-auto md:max-w-[700px] md:flex-1">
             <Suspense>
               <HeaderSearch />
             </Suspense>
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0 md:gap-2 xl:gap-3">
+          <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-self-end gap-1.5 md:gap-2 xl:gap-3">
             <Link
               href="/saved"
               aria-label="Saved items"

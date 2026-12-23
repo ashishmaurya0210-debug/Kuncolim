@@ -48,8 +48,8 @@ export function PickupSelector({ marketName, points, selectedId }: Props) {
 
   const label = (
     <>
-      <MapPinIcon className="size-4 shrink-0 md:size-6" />
-      <span className="min-w-0 text-left leading-tight">
+      <MapPinIcon className="hidden size-4 shrink-0 min-[360px]:block md:size-6" />
+      <span className="min-w-0 flex-1 overflow-hidden text-left leading-tight">
         <span className="block truncate text-[13px] font-bold md:text-[17px]">{marketName}</span>
         {selected ? (
           <span className="block truncate text-[11px] opacity-80 md:text-sm">{selected.name}</span>
@@ -59,11 +59,15 @@ export function PickupSelector({ marketName, points, selectedId }: Props) {
   );
 
   if (points.length < 2) {
-    return <div className="flex min-w-0 items-center gap-1 md:gap-2.5">{label}</div>;
+    return (
+      <div className="flex min-w-0 max-w-full items-center gap-1 overflow-hidden md:gap-2.5">
+        {label}
+      </div>
+    );
   }
 
   return (
-    <div ref={ref} className="relative min-w-0">
+    <div ref={ref} className="relative min-w-0 max-w-full">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -71,7 +75,7 @@ export function PickupSelector({ marketName, points, selectedId }: Props) {
         aria-controls={listId}
         aria-label={`Pickup point: ${selected?.name ?? "choose"}. Change pickup point`}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 min-w-0 items-center gap-1 rounded-lg md:gap-2.5 md:px-1"
+        className="flex min-h-11 w-full min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-lg md:gap-2.5 md:px-1"
       >
         {label}
         <ChevronDownIcon className="size-3.5 shrink-0 md:size-4" />
@@ -81,7 +85,7 @@ export function PickupSelector({ marketName, points, selectedId }: Props) {
           id={listId}
           role="listbox"
           aria-label="Pickup point"
-          className="absolute left-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-line bg-white py-1 text-foreground shadow-lg"
+          className="fixed inset-x-4 top-16 z-50 overflow-hidden rounded-xl border border-line bg-white py-1 text-foreground shadow-lg sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-60"
         >
           <li className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">
             Collect my orders at
