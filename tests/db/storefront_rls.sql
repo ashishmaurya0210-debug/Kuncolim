@@ -87,11 +87,19 @@ begin
   delete from public.ads where id = v_old;
   get diagnostics v_n = row_count;
   if v_n <> 1 then raise exception 'FAIL: admin could not delete an ad'; end if;
-  insert into public.drop_points (market_id, name) values (v_market, 'Test Gate');
+  perform public.admin_save_drop_point(v_market, null, 'Test Gate', true, null);
+  begin
+    insert into public.drop_points (market_id, name) values (v_market, 'Direct Gate');
+    raise exception 'FAIL: direct drop point insert allowed (should go through the audited function)';
+  exception when insufficient_privilege then null;
+  end;
   reset role;
 
   select count(*) into v_count from public.audit_logs where entity = 'ad' and entity_id in (v_live::text, v_off::text, v_old::text);
   if v_count < 5 then raise exception 'FAIL: ad changes not audited (% rows)', v_count; end if;
+  if not exists (select 1 from public.audit_logs where action = 'drop_point.create' and data ->> 'name' = 'Test Gate') then
+    raise exception 'FAIL: pickup point change not audited';
+  end if;
 
   raise notice 'storefront RLS: ok';
 end $$;

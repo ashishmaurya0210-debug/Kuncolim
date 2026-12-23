@@ -34,7 +34,7 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 | Table                      | Purpose / key columns                                                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `drop_points`              | market_id, name, sort_order, active — **built** (Hostel Gate 1, Hostel Gate 2); shown in the header pickup selector                                                                        |
-| `run_schedules`            | seller_id, days_of_week, cutoff_time, delivery_start, delivery_end, min_value_paise, active                                                                                                |
+| `run_schedules`            | seller_id, days_of_week (ISO 1=Mon), cutoff_time, delivery_start, delivery_end, min_value_paise, active — **built**; edited only through `save_run_schedule`                               |
 | `run_schedule_drop_points` | schedule_id, drop_point_id                                                                                                                                                                 |
 | `delivery_runs`            | market_id, seller_id, schedule_id, run_date (unique with schedule), cutoff_at, delivery_start_at, delivery_end_at, min_value_paise, confirmed_value_paise, status, decision, decided_by/at |
 | `run_drop_points`          | run_id, drop_point_id                                                                                                                                                                      |
@@ -82,6 +82,12 @@ Migrations land phase by phase; this document is the target schema (brief §16).
 | `complaints`         | suborder_id, user_id, message, status, resolution                                                     |
 | `audit_logs`         | actor, market, action, entity, before/after, reason                                                   |
 | `jobs`               | kind, unique key, run_at, status, attempts, last_error — durable work (deadlines, transfers, refunds) |
+
+## Built in Phase 4
+
+- Tables: `run_schedules`, `run_schedule_drop_points`, `delivery_runs` (status `open`/`cancelled`/`completed`; decision columns come in Phase 5), `run_drop_points`, `orders`, `suborders`, `order_items` (with `reserved_qty`), `suborder_events`, `pickup_credentials` (version, status, failed attempts; no client access). Stock is reserved on `inventory.reserved` per order item (`stock_reservations` not needed yet).
+- Functions: `save_run_schedule`, `place_order`, `cancel_suborder`, `get_my_pin`, `admin_save_drop_point`, `admin_set_delivery_settings`, `get_delivery_settings`; private `ensure_runs`, `ensure_runs_all` (pg_cron `kuncolim-ensure-runs`, 18:35 UTC = 00:05 IST), `pickup_pin`, `can_see_suborder`.
+- Grants: clients get only SELECT on these tables (runs and run gates also for anon); every write goes through the functions above.
 
 ## Server commands (SQL functions, transactional)
 

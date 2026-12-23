@@ -27,18 +27,25 @@
 | D21 | Pickup points shown in the header are data: Hostel Gate 1 and Hostel Gate 2 for NIT Goa. The choice is remembered on the device.                                                   |
 | D22 | Ads: admins add them on /admin/ads and turn them on or off. A "Sponsored" column shows on the right of Mart or Food Court, laptops only, and only while an ad is on.               |
 | D23 | Category, department and shop pictures are admin-managed slots; until filled, the item illustration or a plain tile shows.                                                         |
+| D24 | Admins can edit everything sellers can: schedules of any shop, pickup points and delivery settings (owner, 23 Dec).                                                                |
+| D25 | Phase 4 places the Mart part of the cart (COD). Food stays in the cart until online payment (Phase 6).                                                                             |
+| D26 | Booking window: today + 2 days (setting `booking_days`, admin-editable). Sellers set their own schedules; both gates are the default.                                              |
+| D27 | Fallback (move or cancel if a run can't go) has no default: the student must choose at checkout (rules give none).                                                                 |
+| D28 | Dev test student `24eee1007@nitgoa.ac.in` kept as a separate account; extra test students student2–4@kuncolim.test.                                                                |
 
 ## Engineering choices
 
-| #   | Choice                                | Reason                                                          |
-| --- | ------------------------------------- | --------------------------------------------------------------- |
-| E1  | Next.js Cache Components off          | Not fully supported by OpenNext on Cloudflare                   |
-| E2  | Commands as PostgreSQL functions      | Locks and transactions for stock and money                      |
-| E3  | PIN stored as HMAC with server secret | Brief §10 safeguards                                            |
-| E4  | Pilot window stored on `markets`      | Constraint enforces ≤ 15 days                                   |
-| E5  | `src/proxy.ts` (Node runtime)         | OpenNext calls it experimental; verified in the Workers runtime |
-| E6  | Single-role trigger on `market_roles` | Enforces D14 in the database                                    |
-| E7  | Security-definer helpers in `private` | Not exposed through the API                                     |
+| #   | Choice                                  | Reason                                                          |
+| --- | --------------------------------------- | --------------------------------------------------------------- |
+| E1  | Next.js Cache Components off            | Not fully supported by OpenNext on Cloudflare                   |
+| E2  | Commands as PostgreSQL functions        | Locks and transactions for stock and money                      |
+| E3  | PIN stored as HMAC with server secret   | Brief §10 safeguards                                            |
+| E4  | Pilot window stored on `markets`        | Constraint enforces ≤ 15 days                                   |
+| E5  | `src/proxy.ts` (Node runtime)           | OpenNext calls it experimental; verified in the Workers runtime |
+| E6  | Single-role trigger on `market_roles`   | Enforces D14 in the database                                    |
+| E7  | Security-definer helpers in `private`   | Not exposed through the API                                     |
+| E8  | PIN = HMAC(Vault secret, sub-order:ver) | Never stored; rotate by bumping version                         |
+| E9  | No default table grants for clients     | Each migration grants only what it uses                         |
 
 ## Open (brief §23) — kept as settings; example values only in tests
 

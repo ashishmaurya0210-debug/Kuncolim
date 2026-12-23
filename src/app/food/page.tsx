@@ -10,6 +10,8 @@ import { getLiveAd } from "@/modules/ads/queries";
 import { sortRestaurants } from "@/modules/catalogue/logic";
 import { getMenuTags, getRestaurants } from "@/modules/catalogue/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
+import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
+import { getRunSummaries } from "@/modules/runs/queries";
 
 export const metadata: Metadata = { title: "Food Court" };
 
@@ -27,6 +29,13 @@ export default async function FoodCourtPage({ searchParams }: PageProps<"/food">
     await getRestaurants(market.id, tagSlug, query),
     sort,
   ) as Awaited<ReturnType<typeof getRestaurants>>;
+  const dropPoint = await getSelectedDropPoint(await getDropPoints(market.id));
+  const runs = await getRunSummaries(
+    market.id,
+    restaurants.map((r) => r.id),
+    dropPoint?.id ?? null,
+    market.timezone,
+  );
 
   const heading = query
     ? `Results for “${query}”`
@@ -127,7 +136,7 @@ export default async function FoodCourtPage({ searchParams }: PageProps<"/food">
                           (r.matchingDishes.length > 3 ? "…" : "")
                         : null
                     }
-                    run={null}
+                    run={runs.get(r.id) ?? null}
                   />
                 </li>
               ))}

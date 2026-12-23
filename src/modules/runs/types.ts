@@ -1,12 +1,21 @@
-/**
- * What a shop card shows about the shop's next delivery run.
- * Filled from real runs in Phase 4; until then pages pass null and no run figures appear.
- */
+/** What a shop card shows about the shop's next delivery run. */
 export type RunSummary = {
-  /** e.g. "5–6 PM" (Asia/Kolkata) */
+  /** e.g. "5–6 PM" or "Tomorrow 5–6 PM" (Asia/Kolkata) */
   dropWindowLabel: string;
   /** e.g. "3 PM" */
   orderByLabel: string;
   totalPaise: number;
   minimumPaise: number;
+};
+
+/** A delivery run that is still taking orders. */
+export type OpenRun = {
+  id: string;
+  sellerId: string;
+  cutoffAt: Date;
+  deliveryStartAt: Date;
+  deliveryEndAt: Date;
+  minimumPaise: number;
+  confirmedPaise: number;
+  dropPointIds: string[];
 };

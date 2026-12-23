@@ -89,8 +89,8 @@ with sync_playwright() as p:
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "seller@kuncolim.test", "/seller")
-    check("seller opens seller workspace (Inventory)",
-          "/seller/inventory" in page.url and page.get_by_role("heading", name="Inventory").count() == 1)
+    check("seller opens seller workspace (Orders)",
+          "/seller/orders" in page.url and page.get_by_role("heading", name="Orders by run").count() == 1)
     page.goto(f"{BASE}/admin")
     check("seller blocked from admin", page.get_by_text("have access to the admin workspace").is_visible())
     ctx.close()
