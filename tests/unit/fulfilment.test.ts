@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   decisionText,
   groupSellerRuns,
+  historySummary,
+  newestFirst,
   moveBlockedText,
   movePreviewText,
   unavailablePreviewText,
@@ -259,30 +261,33 @@ describe("seller Orders page grouping", () => {
   });
   const today = "2026-12-24";
 
-  it("puts live deliveries first and folds finished ones (the 24 Dec case)", () => {
+  it("shows only today and later; earlier days only count towards the History notice", () => {
     const g = groupSellerRuns(
       [
         run("yesterday-delivered-late", "confirmed", "2026-12-23", [
           "approved",
           "approved",
           "approved",
+          "cancelled",
         ]),
+        run("yesterday-undecided", "awaiting_decision", "2026-12-23", ["confirmed"]),
         run("test-1", "completed", today, ["cancelled", "collected"]),
         run("test-2", "moved", today, ["cancelled"]),
+        run("today-to-decide", "awaiting_decision", today, ["confirmed"]),
         run("today-5pm", "open", today, ["confirmed", "cancelled"]),
         run("tomorrow", "open", "2026-12-25"),
         run("closed-unused", "completed", today),
-        run("to-decide", "awaiting_decision", "2026-12-23", ["confirmed"]),
       ],
       today,
     );
-    expect(g.toDecide.map((r) => r.id)).toEqual(["to-decide"]);
+    expect(g.toDecide.map((r) => r.id)).toEqual(["today-to-decide"]);
     expect(g.upcoming.map((r) => r.id)).toEqual(["today-5pm", "tomorrow"]);
-    expect(g.notCollected.map((r) => r.id)).toEqual(["yesterday-delivered-late"]);
     expect(g.finished.map((r) => r.id)).toEqual(["test-1", "test-2"]);
+    // 3 approved on 23 Dec + 1 never decided; cancelled orders don't count.
+    expect(g.earlierNotCollected).toBe(4);
   });
 
-  it("keeps today's confirmed delivery live and drops an earlier one with nothing left", () => {
+  it("keeps today's confirmed delivery and ignores an earlier one with nothing left", () => {
     const g = groupSellerRuns(
       [
         run("today-confirmed", "confirmed", today, ["approved"]),
@@ -291,7 +296,69 @@ describe("seller Orders page grouping", () => {
       today,
     );
     expect(g.upcoming.map((r) => r.id)).toEqual(["today-confirmed"]);
-    expect(g.notCollected).toEqual([]);
-    expect(g.finished.map((r) => r.id)).toEqual(["old-all-cancelled"]);
+    expect(g.finished).toEqual([]);
+    expect(g.earlierNotCollected).toBe(0);
+  });
+});
+
+describe("newest orders first", () => {
+  const at = (iso: string) => new Date(iso);
+  it("puts the order that joined the delivery last at the top", () => {
+    const sorted = newestFirst([
+      { code: "KN100-1", arrivedAt: at("2026-12-24T05:00:00Z") },
+      { code: "KN102-1", arrivedAt: at("2026-12-24T07:00:00Z") },
+      // Placed earlier, but the shop moved it here last.
+      { code: "KN090-2", arrivedAt: at("2026-12-24T08:00:00Z") },
+      { code: "KN101-1", arrivedAt: at("2026-12-24T06:00:00Z") },
+    ]);
+    expect(sorted.map((o) => o.code)).toEqual(["KN090-2", "KN102-1", "KN101-1", "KN100-1"]);
+  });
+
+  it("breaks ties by the higher code (numeric, not alphabetical)", () => {
+    const same = at("2026-12-24T05:00:00Z");
+    const sorted = newestFirst([
+      { code: "KN99-1", arrivedAt: same },
+      { code: "KN100-1", arrivedAt: same },
+    ]);
+    expect(sorted.map((o) => o.code)).toEqual(["KN100-1", "KN99-1"]);
+  });
+});
+
+describe("History summary", () => {
+  const order = (status: string, codPaise = 0) => ({ status, codPaise });
+
+  it("totals collected cash and counts each outcome", () => {
+    const s = historySummary({
+      status: "completed",
+      suborders: [
+        order("collected", 45000),
+        order("collected", 12000),
+        order("cancelled"),
+        order("no_show", 9000),
+      ],
+    });
+    expect(s).toEqual({
+      outcome: "Completed",
+      needsAdmin: false,
+      counts: "2 collected · 1 no-show · 1 cancelled",
+      cashPaise: 57000,
+    });
+  });
+
+  it("flags orders that were never handed over, and deliveries never decided", () => {
+    const late = historySummary({
+      status: "confirmed",
+      suborders: [order("approved", 110100), order("cancelled")],
+    });
+    expect(late.outcome).toBe("Not collected — the admin resolves it");
+    expect(late.needsAdmin).toBe(true);
+    expect(late.counts).toBe("1 not collected · 1 cancelled");
+    expect(late.cashPaise).toBe(0);
+    expect(
+      historySummary({ status: "awaiting_decision", suborders: [order("confirmed")] }).outcome,
+    ).toBe("Not decided — the admin resolves it");
+    expect(historySummary({ status: "moved", suborders: [order("cancelled")] }).outcome).toBe(
+      "Moved",
+    );
   });
 });

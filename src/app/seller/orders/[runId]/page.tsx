@@ -11,6 +11,7 @@ import { requireViewer } from "@/modules/auth/session";
 import {
   carriedOverLabel,
   decisionChoices,
+  historySummary,
   packingGroups,
   pickingList,
 } from "@/modules/fulfilment/logic";
@@ -72,21 +73,34 @@ export default async function SellerRunPage({ params }: PageProps<"/seller/order
   const total = run.totalAtCutoffPaise ?? run.confirmedPaise;
   const accepted = run.status === "confirmed";
   const today = run.runDate === localDate(now, tz);
+  const earlierDay = run.runDate < localDate(now, tz);
 
   return (
     <div className="space-y-4">
       <div>
-        <Link href="/seller/orders" className="text-sm font-semibold text-action">
-          ← All deliveries
+        <Link
+          href={earlierDay ? "/seller/orders/history" : "/seller/orders"}
+          className="text-sm font-semibold text-action"
+        >
+          {earlierDay ? "← History" : "← All deliveries"}
         </Link>
         <h1 className="mt-1 text-xl font-bold">
           {dayLabel(run.deliveryStartAt, now, tz) || "Today"}{" "}
           {formatWindow(run.deliveryStartAt, run.deliveryEndAt, tz)}
         </h1>
         <p className="text-sm text-muted">
-          {runStatusLabel(run, now, tz)} · {run.dropPointNames.join(", ")}
+          {earlierDay ? historySummary(run).outcome : runStatusLabel(run, now, tz)} ·{" "}
+          {run.dropPointNames.join(", ")}
         </p>
       </div>
+
+      {earlierDay && open.length ? (
+        <p role="note" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          The delivery day has passed, so{" "}
+          {open.length === 1 ? "this order" : `these ${open.length} orders`} can&rsquo;t be handed
+          over any more. The admin resolves {open.length === 1 ? "it" : "them"}.
+        </p>
+      ) : null}
 
       {run.status === "awaiting_decision" ? (
         <section className="space-y-3 rounded-2xl border-2 border-amber-300 bg-white p-4">

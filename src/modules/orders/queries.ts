@@ -50,6 +50,10 @@ export type SuborderView = {
   collectedAt: Date | null;
   noShowReportedAt: Date | null;
   noShowVerdict: "confirmed" | "rejected" | null;
+  /** When the student placed the order. */
+  placedAt: Date;
+  /** When it joined its current delivery: placed, or later moved by the shop / rescheduled. */
+  arrivedAt: Date;
   items: OrderItemView[];
   removedItems: string[];
 };
@@ -65,9 +69,17 @@ export type OrderView = {
 };
 
 export const SUBORDER_COLUMNS =
-  "id, code, status, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, cancel_kind, cancel_reason, free_cancel_until, run_id, rescheduled_at, seller_moved_at, seller_moved_into_run_id, changed_by_shop_at, ready_at, collected_at, no_show_reported_at, no_show_verdict, sellers(id, name, illustration), drop_points(name), delivery_runs(status, cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
+  "id, code, status, created_at, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, cancel_kind, cancel_reason, free_cancel_until, run_id, rescheduled_at, seller_moved_at, seller_moved_into_run_id, changed_by_shop_at, ready_at, collected_at, no_show_reported_at, no_show_verdict, sellers(id, name, illustration), drop_points(name), delivery_runs(status, cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
 
 const date = (v: unknown) => (v ? new Date(v as string) : null);
+
+/** Placed, rescheduled into this delivery or moved into it by the shop — whichever is latest. */
+function arrivedInRun(s: Row): Date {
+  const times = [s.created_at, s.rescheduled_at, s.seller_moved_at]
+    .filter(Boolean)
+    .map((v) => new Date(v as string).getTime());
+  return new Date(Math.max(...times));
+}
 
 export function toSuborder(s: Row): SuborderView {
   const seller = one(s.sellers)!;
@@ -114,6 +126,8 @@ export function toSuborder(s: Row): SuborderView {
     collectedAt: date(s.collected_at),
     noShowReportedAt: date(s.no_show_reported_at),
     noShowVerdict: (s.no_show_verdict as "confirmed" | "rejected") ?? null,
+    placedAt: new Date(s.created_at as string),
+    arrivedAt: arrivedInRun(s),
     removedItems: ((s.order_items as Row[]) ?? [])
       .filter((i) => i.status === "removed")
       .map((i) => i.name as string),

@@ -46,6 +46,13 @@ export function localDate(date: Date, timeZone: string = DEFAULT_TIMEZONE): stri
 }
 
 /** "" for today, "Tomorrow", or "Fri 25 Dec", relative to `now`. */
+/** A calendar date ("YYYY-MM-DD") moved by whole days. */
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function dayLabel(date: Date, now: Date, timeZone: string = DEFAULT_TIMEZONE): string {
   const d = localDate(date, timeZone);
   if (d === localDate(now, timeZone)) return "";
