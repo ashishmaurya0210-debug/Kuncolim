@@ -1,14 +1,19 @@
 # Progress
 
-| Phase              | Status         | Notes                                   |
-| ------------------ | -------------- | --------------------------------------- |
-| 0 Planning         | ✅ Merged (#1) | Brief v2.1                              |
-| 1 Foundation       | ✅ Merged (#1) | Cloudflare Workers, themes, pilot dates |
-| 2 Accounts & roles | ✅ Merged (#2) | P1 resolved (D17)                       |
-| 3 Catalogue        | ✅ Merged (#3) | Includes the 22 Dec storefront redesign |
-| 4 Runs & checkout  | ✅ Merged (#9) | Mart COD checkout; food waits for P6    |
-| 5 Fulfilment       | 🔍 In review   | Decisions, reschedule, PIN pickup       |
-| 6–8                | ⏳             | See `ROADMAP.md`                        |
+| Phase              | Status          | Notes                                   |
+| ------------------ | --------------- | --------------------------------------- |
+| 0 Planning         | ✅ Merged (#1)  | Brief v2.1                              |
+| 1 Foundation       | ✅ Merged (#1)  | Cloudflare Workers, themes, pilot dates |
+| 2 Accounts & roles | ✅ Merged (#2)  | P1 resolved (D17)                       |
+| 3 Catalogue        | ✅ Merged (#3)  | Includes the 22 Dec storefront redesign |
+| 4 Runs & checkout  | ✅ Merged (#9)  | Mart COD checkout; food waits for P6    |
+| 5 Fulfilment       | ✅ Merged (#10) | Decisions, reschedule, PIN pickup       |
+| 6–8                | ⏳              | See `ROADMAP.md`                        |
+
+## After Phase 5
+
+- **Closed shop takes no new cart items** (R3.4, D40): `cart_add` refuses a closed shop's products and `cart_set_quantity` refuses increases (lowering and removing still work). Cards and the dish page say _Shop closed_ instead of Add; the cart marks the shop closed and disables +. Migration `20261224035129_cart_closed_shop` (applied to `kuncolim-dev`). Tests: `tests/db/cart_closed_shop.sql` passes, `catalogue_rls.sql` still passes, `tests/e2e/closed_shop.py` 11/11.
+- **Later — speed pass** (agreed 24 Dec, not started): run the Worker next to the Mumbai database (`placement.region = "aws:ap-south-1"`); fetch each thing once per page and in one or two rounds instead of about five; loading screens on every page; stop the page-load "close due runs" write; cache rarely changing data only if still needed (needs a Cloudflare storage service — ask first).
 
 ## Phase 5 — what exists
 

@@ -13,6 +13,8 @@ type Props = {
   productName: string;
   basePaise: number;
   available: boolean;
+  /** A closed restaurant takes no new items. */
+  shopOpen: boolean;
   groups: OptionGroup[];
   returnHref: string;
 };
@@ -22,6 +24,7 @@ export function DishForm({
   productName,
   basePaise,
   available,
+  shopOpen,
   groups,
   returnHref,
 }: Props) {
@@ -132,10 +135,18 @@ export function DishForm({
         <button
           type="button"
           onClick={submit}
-          disabled={!available || cart.pending}
+          disabled={!shopOpen || !available || cart.pending}
           className="flex min-h-12 flex-1 items-center justify-between rounded-xl bg-action px-4 font-bold text-action-foreground disabled:opacity-60"
         >
-          <span>{available ? (cart.pending ? "Adding…" : "Add to cart") : "Out of stock"}</span>
+          <span>
+            {!shopOpen
+              ? "Shop closed"
+              : available
+                ? cart.pending
+                  ? "Adding…"
+                  : "Add to cart"
+                : "Out of stock"}
+          </span>
           <span>{formatPaise(unit * quantity)}</span>
         </button>
       </div>

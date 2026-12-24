@@ -64,6 +64,15 @@ export default async function CartPage() {
               {g.seller.kind === "restaurant" ? "Food Court" : "Mart"}
             </span>
           </header>
+          {!g.seller.isOpen ? (
+            <p
+              role="status"
+              className="border-b border-line bg-red-50 px-4 py-2 text-sm text-danger"
+            >
+              {g.seller.name} is closed right now. You can&rsquo;t add more from it, and these items
+              can be ordered when it opens. Remove them to check out the rest now.
+            </p>
+          ) : null}
           <ul className="divide-y divide-line">
             {g.lines.map((line) => (
               <li key={line.id} className="flex items-center gap-3 px-4 py-3">
@@ -87,7 +96,12 @@ export default async function CartPage() {
                   ) : null}
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <CartStepper itemId={line.id} quantity={line.quantity} name={line.product.name} />
+                  <CartStepper
+                    itemId={line.id}
+                    quantity={line.quantity}
+                    name={line.product.name}
+                    canAdd={g.seller.isOpen}
+                  />
                   <span className="text-sm font-bold">{formatPaise(line.lineTotalPaise)}</span>
                 </div>
               </li>

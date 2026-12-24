@@ -232,6 +232,7 @@ export default async function DepartmentPage({
                           cartItemId={cart.simpleQuantities[p.id]?.itemId ?? null}
                           quantity={cart.simpleQuantities[p.id]?.quantity ?? 0}
                           customiseHref={null}
+                          shopOpen={seller?.isOpen ?? false}
                         />
                       </li>
                     ))}

@@ -43,6 +43,7 @@ Legend: ⚙️ = value lives in market settings or a policy version. ❓ = open 
 - R3.1 One shared cart across Mart and Food Court. Switching mode keeps the cart and pickup point.
 - R3.2 Items from **several Mart sellers** are allowed.
 - R3.3 Food from **at most one restaurant**. Adding a dish from another restaurant asks: _Keep_ (nothing changes) or _Replace_ (remove only the old restaurant's food; Mart items stay). Enforced on the server.
+- R3.4 A **closed shop** takes no new items: students can't add its products or raise their quantities, but can lower or remove them. Its items stay in the cart, marked as closed, and can be ordered when it opens again; checkout refuses closed shops. Enforced on the server (owner, 24 Dec 2026).
 
 ## 4. Delivery runs (§09)
 

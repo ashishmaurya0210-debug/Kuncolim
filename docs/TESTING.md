@@ -23,6 +23,7 @@ Catalogue demo data: `supabase/seed_catalogue.sql` (fictional shops; also marks 
 - `tests/e2e/phase4_checkout.py` places real orders and cancels them all at the end, restoring stock, schedules, gates and settings.
 - `tests/e2e/phase5_fulfilment.py` (about 20 minutes) uses its own pickup point, _Test gate (browser tests)_, switched on for the run and off at the end, and adds two one-day Kirana Store schedules served only there (minimum ₹999 for the Move, ₹10 for the pickup). Other students' checkout defaults to their own gate, so real orders don't land on the test deliveries. It waits for both order-by times, then cancels what is left, restores stock and switches the schedules off (each run leaves two _Off_ schedules on Kirana Store; delete them whenever you like). Run it after 00:05 IST and before about 22:30 IST, because a test delivery must end before midnight.
 - `tests/db/fulfilment.sql` moves run times inside its own transaction to simulate the clock, and rolls everything back.
+- `tests/db/cart_closed_shop.sql` closes Kirana Store inside its own transaction; `tests/e2e/closed_shop.py` closes it for about a minute through the seller's Shop open switch and always reopens it.
 
 Between browser runs, clear the test users' `cart_items` and `last_workspace`, and set Cola and Classic Salted Chips back to available.
 

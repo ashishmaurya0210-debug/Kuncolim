@@ -62,6 +62,7 @@ export default async function DishPage({
         productName={product.name}
         basePaise={product.pricePaise}
         available={product.available}
+        shopOpen={restaurant.isOpen}
         groups={groups}
         returnHref={backHref}
       />
