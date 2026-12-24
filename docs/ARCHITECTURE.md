@@ -20,7 +20,7 @@ Supabase                      Payment provider (interface)
 
 ## Decisions
 
-1. **Hosting: Cloudflare Workers** via `@opennextjs/cloudflare`. GitHub for source. Local dev uses `next dev`; `npm run preview` runs the real Workers runtime.
+1. **Hosting: Cloudflare Workers** via `@opennextjs/cloudflare`. GitHub for source. Local dev uses `next dev`; `npm run preview` runs the real Workers runtime. The Worker is placed next to the database (`placement.region = "aws:ap-south-1"`), because each page makes several database calls; data shared by a layout and its page is read once per request (React `cache()`), and section `loading.tsx` screens make taps respond at once.
 2. **Next.js Cache Components are off.** OpenNext does not fully support them on Cloudflare yet. Pages render per request.
 3. **Commands that touch stock, money or order status run as PostgreSQL functions** with row locks, so concurrent requests and retries are safe.
 4. **Scheduled work runs in Supabase Cron** (daily runs, cutoffs, expired holds, food deadlines, retries). Jobs scan for overdue records after an outage; the database deadline decides eligibility even if a worker runs late.

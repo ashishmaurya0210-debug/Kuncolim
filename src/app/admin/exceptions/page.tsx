@@ -8,7 +8,6 @@ import { requireViewer } from "@/modules/auth/session";
 import { decisionChoices } from "@/modules/fulfilment/logic";
 import { getExceptions, type SellerRequestView } from "@/modules/fulfilment/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
-import { closeDueRuns } from "@/modules/orders/queries";
 import { dayLabel, formatClock, formatWindow } from "@/modules/runs/logic";
 import { CancelOrder, RequestDecision, ResetPin, ResolveNoShow } from "./exception-actions";
 
@@ -54,7 +53,6 @@ export default async function ExceptionsPage() {
   await requireViewer("/admin/exceptions");
   const market = await getCurrentMarket();
   if (!market) return null;
-  await closeDueRuns();
   const x = await getExceptions(market.id);
   const tz = market.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();

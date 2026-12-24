@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Category, MenuTag } from "@/modules/catalogue/types";
 
@@ -16,7 +17,7 @@ export type MySeller = {
 };
 
 /** The shop this signed-in seller belongs to (pilot: one shop per seller account). */
-export async function getMySeller(userId: string): Promise<MySeller | null> {
+async function getMySellerUncached(userId: string): Promise<MySeller | null> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("seller_memberships")
@@ -46,6 +47,9 @@ export async function getMySeller(userId: string): Promise<MySeller | null> {
     department: ((dept as Row | null)?.name as string) ?? null,
   };
 }
+
+/** Once per request (React cache), so layouts and pages share one lookup. */
+export const getMySeller = cache(getMySellerUncached);
 
 export type InventoryRow = {
   productId: string;

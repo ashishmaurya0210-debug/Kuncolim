@@ -21,15 +21,24 @@ export default async function FoodCourtPage({ searchParams }: PageProps<"/food">
   if (!market) notFound();
 
   const query = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
-  const [tags, ad] = await Promise.all([getMenuTags(market.id), getLiveAd(market.id, "food")]);
-  const tagSlug = typeof sp.tag === "string" && tags.some((t) => t.slug === sp.tag) ? sp.tag : null;
+  const askedTag = typeof sp.tag === "string" ? sp.tag : null;
+  // Round 1: menu tags, ad, pickup points and restaurants together. The tag in the address is
+  // checked against the real tags afterwards (an unknown tag just shows all restaurants).
+  const [tags, ad, dropPoints, tagged] = await Promise.all([
+    getMenuTags(market.id),
+    getLiveAd(market.id, "food"),
+    getDropPoints(market.id),
+    getRestaurants(market.id, askedTag, query),
+  ]);
+  const tagSlug = askedTag && tags.some((t) => t.slug === askedTag) ? askedTag : null;
   const sort = sp.sort === "distance" ? "distance" : "rating";
   const activeTag = tags.find((t) => t.slug === tagSlug) ?? null;
   const restaurants = sortRestaurants(
-    await getRestaurants(market.id, tagSlug, query),
+    askedTag && !tagSlug ? await getRestaurants(market.id, null, query) : tagged,
     sort,
   ) as Awaited<ReturnType<typeof getRestaurants>>;
-  const dropPoint = await getSelectedDropPoint(await getDropPoints(market.id));
+  const dropPoint = await getSelectedDropPoint(dropPoints);
+  // Round 2: each restaurant's next delivery.
   const runs = await getRunSummaries(
     market.id,
     restaurants.map((r) => r.id),

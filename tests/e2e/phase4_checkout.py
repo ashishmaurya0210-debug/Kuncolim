@@ -37,6 +37,14 @@ def check(name, cond):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name, flush=True)
 
+def visible(locator, timeout=15000):
+    """Waits for the element: pages stream in after an instant loading screen."""
+    try:
+        locator.first.wait_for(state="visible", timeout=timeout)
+        return True
+    except Exception:
+        return False
+
 
 def login(page, email):
     page.goto(f"{BASE}/login")
@@ -152,13 +160,13 @@ with sync_playwright() as p:
     add(s1, "/mart/fruit", "Bananas")
     add(s1, "/food/bun-street", "Paneer Burger")
     s1.goto(f"{BASE}/cart")
-    check("Cart offers Proceed to checkout", s1.get_by_role("link", name="Proceed to checkout").is_visible())
+    check("Cart offers Proceed to checkout", visible(s1.get_by_role("link", name="Proceed to checkout")))
     s1.get_by_role("link", name="Proceed to checkout").click()
     s1.wait_for_url(re.compile("/checkout"))
     s1.wait_for_load_state("networkidle")
     sections = s1.locator("section[aria-labelledby^='co-']")
     check("17 checkout has one section per Mart shop", sections.count() == 2)
-    check("17 food note shown", s1.get_by_text("Food ordering opens with online payment").is_visible())
+    check("17 food note shown", visible(s1.get_by_text("Food ordering opens with online payment")))
     check("17 pay now is ₹0 (COD)", s1.get_by_text("Pay now").count() == 2)
     s1.screenshot(path=f"{SHOTS}/p4-checkout-phone.png", full_page=True)
 
@@ -177,7 +185,7 @@ with sync_playwright() as p:
 
     # Fallback is required.
     s1.get_by_role("button", name="Place order").click()
-    check("Fallback must be chosen", s1.get_by_role("alert").filter(has_text="cannot deliver").is_visible())
+    check("Fallback must be chosen", visible(s1.get_by_role("alert").filter(has_text="cannot deliver")))
 
     for group in s1.get_by_role("group", name=FALLBACK_GROUP).all():
         group.get_by_label(MOVE).check()
@@ -197,7 +205,7 @@ with sync_playwright() as p:
     check("17 each receipt keeps its own slot", fruit_window in fruit_rcpt and kirana_window in kirana_rcpt)
     s1.goto(f"{BASE}/cart")
     check("17 food stays in the cart after ordering",
-          s1.get_by_text("Paneer Burger").is_visible() and s1.get_by_text("Classic Salted Chips").count() == 0)
+          visible(s1.get_by_text("Paneer Burger")) and s1.get_by_text("Classic Salted Chips").count() == 0)
 
     # PIN: hidden until tapped; never in the receipt image.
     s1.goto(order_url)
@@ -377,7 +385,7 @@ with sync_playwright() as p:
     s1.goto(f"{BASE}/mart/groceries")
     s1.wait_for_load_state("networkidle")
     pickup_btn.click()
-    check("Renamed pickup point shows to shoppers", s1.get_by_text("Hostel Gate 2 (back)").first.is_visible())
+    check("Renamed pickup point shows to shoppers", visible(s1.get_by_text("Hostel Gate 2 (back)").first))
     # A point that open orders still use cannot be switched off (Phase 5). The test's own open
     # orders use Hostel Gate 1; if the switch ever goes through, put it back on at once.
     admin.goto(f"{BASE}/admin/pickup-points")

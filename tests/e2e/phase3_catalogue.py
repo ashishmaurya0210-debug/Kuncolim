@@ -20,6 +20,14 @@ def check(name, cond):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name, flush=True)
 
+def visible(locator, timeout=15000):
+    """Waits for the element: pages stream in after an instant loading screen."""
+    try:
+        locator.first.wait_for(state="visible", timeout=timeout)
+        return True
+    except Exception:
+        return False
+
 
 def login(page, email, next_path=None):
     page.goto(f"{BASE}/login" + (f"?next={next_path}" if next_path else ""))
@@ -65,7 +73,7 @@ with sync_playwright() as p:
     page = ctx.new_page()
     page.goto(f"{BASE}/mart")
     check("13 /mart opens Groceries", page.url.endswith("/mart/groceries"))
-    check("13 starts on Popular", page.get_by_role("heading", name="Popular picks").is_visible())
+    check("13 starts on Popular", visible(page.get_by_role("heading", name="Popular picks")))
     page.screenshot(path=f"{SHOTS}/p3-mart-phone.png", full_page=False)
     page.get_by_role("link", name="Snacks", exact=True).click()
     page.wait_for_url(re.compile("cat=snacks"))
@@ -87,7 +95,7 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/mart/groceries?q=bread")
     check("13 search within department", set(grid_names(page)) == {"White Bread", "Brown Bread"})
     check("13 out-of-stock item shows as unavailable",
-          page.goto(f"{BASE}/mart/groceries?cat=dairy-eggs") and page.get_by_text("Out of stock").first.is_visible())
+          page.goto(f"{BASE}/mart/groceries?cat=dairy-eggs") and visible(page.get_by_text("Out of stock").first))
     ctx.close()
 
     # ── Tests 14 & 15: Food Court paths ──
@@ -163,8 +171,8 @@ with sync_playwright() as p:
     check("16 Cart groups one section per shop", page.locator("main section").count() == 2)
     page.screenshot(path=f"{SHOTS}/p3-cart-phone.png", full_page=True)
     page.goto(f"{BASE}/mart/groceries")
-    check("Header cart count and View cart bar", page.get_by_role("link", name=re.compile(r"Cart, \d+ items")).is_visible()
-          and page.get_by_role("link", name=re.compile("View cart")).is_visible())
+    check("Header cart count and View cart bar", visible(page.get_by_role("link", name=re.compile(r"Cart, \d+ items")))
+          and visible(page.get_by_role("link", name=re.compile("View cart"))))
     ctx.close()
 
     # ── Test 20: mode colours, phone and laptop ──
@@ -215,27 +223,41 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/seller/inventory")
     page.wait_for_load_state("networkidle")
     page.screenshot(path=f"{SHOTS}/p3-seller-inventory-phone.png")
-    page.fill("input[name=q]", "Cola")
-    page.press("input[name=q]", "Enter")
-    page.wait_for_load_state("networkidle")
-    toggle = page.get_by_role("switch", name=re.compile("Cola: in stock"))
-    t0 = time.time()
-    with page.expect_response(lambda r: r.request.method == "POST"):
-        toggle.click()
-    expect(page.get_by_role("switch", name=re.compile("Cola: out of stock"))).to_be_visible()
+    # Since Phase 5, an item that open orders include shows a preview first (R7.4). Use the first
+    # item no open order includes, so the one-tap switch can be timed; back out of any preview.
+    item = None
+    for candidate in ["Cola", "Cheese Nachos", "Cream Biscuits", "Drinking Water", "Masala Chips"]:
+        page.goto(f"{BASE}/seller/inventory?q={candidate.replace(' ', '%20')}")
+        page.wait_for_load_state("networkidle")
+        toggle = page.get_by_role("switch", name=re.compile(f"{candidate}: in stock"))
+        if toggle.count() == 0:
+            continue
+        t0 = time.time()
+        with page.expect_response(lambda r: r.request.method == "POST"):
+            toggle.click()
+        preview = page.get_by_role("alertdialog", name=f"Mark {candidate} out of stock")
+        try:
+            page.get_by_role("switch", name=re.compile(f"{candidate}: out of stock")).wait_for(timeout=8000)
+            item = candidate
+            break
+        except Exception:
+            if preview.count():
+                preview.get_by_role("button", name="Keep in stock").click()
     elapsed = time.time() - t0
-    check(f"Seller marks Cola out of stock in under 5 s, saved ({elapsed:.1f}s)", elapsed < 5)
+    check(f"Seller marks {item} out of stock in under 5 s, saved ({elapsed:.1f}s)", item is not None and elapsed < 5)
     student = browser.new_context(**phone).new_page()
-    student.goto(f"{BASE}/mart/groceries?q=cola")
-    check("Students immediately see Cola as out of stock", student.get_by_text("Out of stock").is_visible())
-    with page.expect_response(lambda r: r.request.method == "POST"):
-        page.get_by_role("switch", name=re.compile("Cola: out of stock")).click()
+    student.goto(f"{BASE}/mart/groceries?q={(item or 'cola').replace(' ', '%20')}")
+    check("Students immediately see it as out of stock", visible(student.get_by_text("Out of stock")))
+    if item:
+        with page.expect_response(lambda r: r.request.method == "POST"):
+            page.get_by_role("switch", name=re.compile(f"{item}: out of stock")).click()
+        expect(page.get_by_role("switch", name=re.compile(f"{item}: in stock"))).to_be_visible()
     page.goto(f"{BASE}/seller/inventory?barcode=8901000000011")
     check("Barcode lookup opens the matching item", "Toned Milk" in page.locator("h1").inner_text())
     page.goto(f"{BASE}/seller/inventory?barcode=1234567890123")
-    check("Unknown barcode offers to add it", page.get_by_role("link", name="Add it as a new item").is_visible())
+    check("Unknown barcode offers to add it", visible(page.get_by_role("link", name="Add it as a new item")))
     page.goto(f"{BASE}/admin")
-    check("Seller cannot open admin", page.get_by_text("have access to the admin workspace").is_visible())
+    check("Seller cannot open admin", visible(page.get_by_text("have access to the admin workspace")))
     ctx.close()
 
     # ── Admin: workspace landing and switch, department rule ──
@@ -251,7 +273,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("already has an active shop")).to_be_visible()
     check("Admin cannot add a second Groceries shop", True)
     page.goto(f"{BASE}/account")
-    check("Switch workspace is on the profile", page.get_by_role("heading", name="Switch workspace").is_visible())
+    check("Switch workspace is on the profile", visible(page.get_by_role("heading", name="Switch workspace")))
     page.screenshot(path=f"{SHOTS}/p3-account-switch.png", full_page=True)
     page.get_by_role("button", name=re.compile("Student — shop")).click()
     page.wait_for_url(re.compile("/mart"))

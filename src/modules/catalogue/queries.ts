@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Category, Department, MenuTag, OptionGroup, Product, SellerSummary } from "./types";
 
@@ -57,7 +58,7 @@ export function toProduct(r: Row): Product {
 }
 
 /** Mart departments in order, each with its single active seller (pilot rule). */
-export async function getDepartments(marketId: string): Promise<Department[]> {
+async function getDepartmentsUncached(marketId: string): Promise<Department[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("departments")
@@ -80,6 +81,9 @@ export async function getDepartments(marketId: string): Promise<Department[]> {
     };
   });
 }
+
+/** Once per request (React cache), so layouts and pages share one lookup. */
+export const getDepartments = cache(getDepartmentsUncached);
 
 export async function getSellerCategories(sellerId: string): Promise<Category[]> {
   const supabase = await createSupabaseServerClient();
@@ -232,8 +236,11 @@ export async function getProductWithOptions(
 }
 
 /** Product ids the user has saved. */
-export async function getSavedProductIds(userId: string): Promise<Set<string>> {
+async function getSavedProductIdsUncached(userId: string): Promise<Set<string>> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.from("saved_items").select("product_id").eq("user_id", userId);
   return new Set((data ?? []).map((r) => r.product_id as string));
 }
+
+/** Once per request (React cache), so layouts and pages share one lookup. */
+export const getSavedProductIds = cache(getSavedProductIdsUncached);

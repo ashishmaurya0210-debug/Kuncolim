@@ -17,6 +17,7 @@ import {
 import { SORT_KEYS, SORT_LABELS } from "@/modules/catalogue/types";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
 import { getRunSummaries } from "@/modules/runs/queries";
+import { getCurrentMarket } from "@/modules/markets/queries";
 import { getShopContext } from "@/modules/shop/context";
 
 export async function generateMetadata({
@@ -54,9 +55,11 @@ export default async function DepartmentPage({
   searchParams,
 }: PageProps<"/mart/[department]">) {
   const [{ department: slug }, sp] = await Promise.all([params, searchParams]);
-  const { market, cart, saved } = await getShopContext();
+  const market = await getCurrentMarket();
   if (!market) notFound();
 
+  // Round 1: the shopper (profile, cart, saved) and the department data, all at once.
+  const shopP = getShopContext();
   const [departments, ad, dropPoints] = await Promise.all([
     getDepartments(market.id),
     getLiveAd(market.id, "mart"),
@@ -71,13 +74,21 @@ export default async function DepartmentPage({
   const sort = parseSort(sp.sort);
   const seller = department.seller;
 
-  const [categories, products, runs] = seller
-    ? await Promise.all([
-        getSellerCategories(seller.id),
-        getSellerProducts(seller.id),
-        getRunSummaries(market.id, [seller.id], dropPoint?.id ?? null, market.timezone),
-      ])
-    : [[], [], new Map()];
+  // Round 2: the shop's items and delivery card (the shopper data from round 1 is usually ready).
+  const [{ cart, saved }, [categories, products, runs]] = await Promise.all([
+    shopP,
+    seller
+      ? Promise.all([
+          getSellerCategories(seller.id),
+          getSellerProducts(seller.id),
+          getRunSummaries(market.id, [seller.id], dropPoint?.id ?? null, market.timezone),
+        ])
+      : Promise.resolve([[], [], new Map()] as [
+          Awaited<ReturnType<typeof getSellerCategories>>,
+          Awaited<ReturnType<typeof getSellerProducts>>,
+          Awaited<ReturnType<typeof getRunSummaries>>,
+        ]),
+  ]);
 
   const activeCategory = categories.find((c) => c.slug === cat);
   let visible = products;

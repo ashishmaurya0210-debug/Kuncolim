@@ -25,6 +25,8 @@ Catalogue demo data: `supabase/seed_catalogue.sql` (fictional shops; also marks 
 - `tests/db/fulfilment.sql` moves run times inside its own transaction to simulate the clock, and rolls everything back.
 - `tests/db/cart_closed_shop.sql` closes Kirana Store inside its own transaction; `tests/e2e/closed_shop.py` closes it for about a minute through the seller's Shop open switch and always reopens it.
 
+Pages stream in after an instant loading screen, so a browser check must wait for what it expects (`visible()` helper or `expect(...).to_be_visible()`), not read it once right after navigating.
+
 Between browser runs, clear the test users' `cart_items` and `last_workspace`, and set Cola and Classic Salted Chips back to available.
 
 Delete these before any production data is created. Never create them in production.

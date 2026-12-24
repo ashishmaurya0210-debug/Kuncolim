@@ -102,6 +102,22 @@ def add(page, path, product):
     page.wait_for_load_state("networkidle")
 
 
+def add_first_available(page, path, candidates):
+    """Adds the first item that can be added (a shop may have marked some out of stock)."""
+    for name in candidates:
+        page.goto(f"{BASE}{path}?q={quote(name)}")
+        button = page.get_by_role("button", name=f"Add {name} to cart")
+        try:
+            button.wait_for(timeout=8000)
+        except Exception:
+            continue
+        with page.expect_response(lambda r: r.request.method == "POST"):
+            button.click()
+        page.wait_for_load_state("networkidle")
+        return name
+    raise RuntimeError(f"none of {candidates} can be added to the cart")
+
+
 def goto(page, url):
     page.goto(url)
     page.wait_for_load_state("networkidle")
@@ -297,6 +313,7 @@ with sync_playwright() as p:
     made = []
     orders = {}
     on_hand = None
+    toggled_item = None
     try:
         # ── Setup: test pickup point and two one-day schedules served only there ──
         gate_on = set_test_gate(admin, True)
@@ -309,7 +326,7 @@ with sync_playwright() as p:
         on_hand = int(quantity_field(seller).input_value())
 
         # ── D orders first on delivery 1: free at first, late after 2 minutes ──
-        add(d, "/mart/groceries", "Cashew Cookies")
+        d_item = add_first_available(d, "/mart/groceries", ["Cashew Cookies", "Cream Biscuits", "Drinking Water"])
         d_url, d_code = place_on_test_run(d, "Kirana Store", W1, MOVE)
         d_placed = datetime.now(IST)
         orders["d"] = (d, d_url)
@@ -318,10 +335,10 @@ with sync_playwright() as p:
         box.get_by_role("button", name="Keep it").click()
 
         # ── B and C on delivery 1, A (₹10) on delivery 2 ──
-        add(b, "/mart/groceries", "Instant Noodles")
+        add_first_available(b, "/mart/groceries", ["Instant Noodles", "Drinking Water", "Cream Biscuits"])
         b_url, b_code = place_on_test_run(b, "Kirana Store", W1, MOVE)
         orders["b"] = (b, b_url)
-        add(c, "/mart/groceries", "Masala Chips")
+        add_first_available(c, "/mart/groceries", ["Masala Chips", "Classic Salted Chips", "Drinking Water", "Cream Biscuits"])
         c_url, c_code = place_on_test_run(c, "Kirana Store", W1, CANCEL)
         orders["c"] = (c, c_url)
         add(a, "/mart/groceries", "Glucose Biscuits")  # ₹10 = delivery 2's minimum
@@ -359,18 +376,19 @@ with sync_playwright() as p:
         check("Rescheduling issues a new PIN", new_pin != old_pin)
 
         # ── Seller: unavailability shows what it would do, and can be backed out of ──
-        goto(seller, f"{BASE}/seller/inventory?q=Cashew")
-        seller.get_by_role("switch", name=re.compile("Cashew Cookies: in stock")).click()
-        dialog = seller.get_by_role("alertdialog", name="Mark Cashew Cookies out of stock")
+        goto(seller, f"{BASE}/seller/inventory?q={quote(d_item)}")
+        toggled_item = d_item
+        seller.get_by_role("switch", name=re.compile(f"{d_item}: in stock")).click()
+        dialog = seller.get_by_role("alertdialog", name=f"Mark {d_item} out of stock")
         dialog.wait_for(timeout=15000)
         dtext = dialog.inner_text()
         check("Unavailability preview lists the open order it would change",
               d_code in dtext and "will be cancelled" in dtext)
         seller.screenshot(path=f"{SHOTS}/p5-unavailable-preview-phone.png")
         dialog.get_by_role("button", name="Keep in stock").click()
-        goto(seller, f"{BASE}/seller/inventory?q=Cashew")
+        goto(seller, f"{BASE}/seller/inventory?q={quote(d_item)}")
         check("Keep in stock changes nothing",
-              seller.get_by_role("switch", name=re.compile("Cashew Cookies: in stock")).count() == 1)
+              seller.get_by_role("switch", name=re.compile(f"{d_item}: in stock")).count() == 1)
 
         # ── D cancels after rescheduling: recorded, with its own warning ──
         shown = cancel_part(d, d_url) or ""
@@ -518,11 +536,12 @@ with sync_playwright() as p:
             except Exception as e:
                 print(f"   cleanup: could not cancel {key}: {e}", flush=True)
         try:
-            goto(seller, f"{BASE}/seller/inventory?q=Cashew")
-            off = seller.get_by_role("switch", name=re.compile("Cashew Cookies: out of stock"))
-            if off.count():
-                off.click()
-                expect(seller.get_by_role("switch", name=re.compile("Cashew Cookies: in stock"))).to_be_visible(timeout=15000)
+            if toggled_item:
+                goto(seller, f"{BASE}/seller/inventory?q={quote(toggled_item)}")
+                off = seller.get_by_role("switch", name=re.compile(f"{toggled_item}: out of stock"))
+                if off.count():
+                    off.click()
+                    expect(seller.get_by_role("switch", name=re.compile(f"{toggled_item}: in stock"))).to_be_visible(timeout=15000)
             if on_hand is not None:
                 set_on_hand(seller, on_hand)
         except Exception as e:
