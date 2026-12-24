@@ -9,6 +9,8 @@ import { MODE_HEADER } from "@/lib/mode";
 import { getSessionUserId, getViewer, hasRole } from "@/modules/auth/session";
 import { initialsOf } from "@/modules/auth/types";
 import { EMPTY_CART, getCart } from "@/modules/cart/queries";
+import { martHomePath } from "@/modules/catalogue/logic";
+import { getDepartments } from "@/modules/catalogue/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
 
@@ -29,16 +31,17 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // One round trip: profile, roles, cart and pickup points are read together (each once per
-  // request, shared with the page).
+  // One round trip: profile, roles, cart, pickup points and departments are read together (each
+  // once per request, shared with the page).
   const userId = await getSessionUserId();
   const marketP = getCurrentMarket();
-  const [market, viewer, h, fullCart, dropPoints] = await Promise.all([
+  const [market, viewer, h, fullCart, dropPoints, departments] = await Promise.all([
     marketP,
     getViewer(),
     headers(),
     getCart(userId),
     marketP.then((m) => (m ? getDropPoints(m.id) : [])),
+    marketP.then((m) => (m ? getDepartments(m.id) : [])),
   ]);
   const mode = h.get(MODE_HEADER) === "food" ? "food" : "mart";
   const cart = hasRole(viewer, "student") ? fullCart : EMPTY_CART;
@@ -55,6 +58,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <SiteHeader
           marketName={market?.name ?? null}
+          martHref={martHomePath(departments)}
           initials={viewer ? initialsOf(viewer) : null}
           cartCount={cart.itemCount}
           dropPoints={dropPoints}

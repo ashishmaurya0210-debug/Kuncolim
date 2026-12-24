@@ -20,6 +20,8 @@ import { PickupSelector } from "@/components/header/pickup-selector";
 
 type Props = {
   marketName: string | null;
+  /** Mart's opening department page (links skip the /mart redirect). */
+  martHref: string;
   /** Initials of the signed-in user, or null when signed out. */
   initials: string | null;
   cartCount: number;
@@ -65,6 +67,7 @@ function AccountLink({ initials, dark }: { initials: string | null; dark?: boole
 
 export function SiteHeader({
   marketName,
+  martHref,
   initials,
   cartCount,
   dropPoints,
@@ -76,6 +79,7 @@ export function SiteHeader({
   // Mart / Food Court tabs belong to the shopping pages only, not to sign-in,
   // account, cart, orders or saved items.
   const showModeTabs = SHOPPING_PATH.test(pathname);
+  const modePaths: Record<ShopMode, string> = { mart: martHref, food: MODE_PATHS.food };
 
   // Theme the whole document (header, tabs, actions) from the current mode.
   useEffect(() => {
@@ -113,7 +117,7 @@ export function SiteHeader({
           className={`${CONTAINER} grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 pb-3 pt-2.5 md:flex md:h-24 md:gap-3 md:py-0 xl:gap-6`}
         >
           <Link
-            href={MODE_PATHS[mode]}
+            href={modePaths[mode]}
             aria-label="Kuncolim home"
             className="flex min-h-11 shrink-0 items-center"
           >
@@ -183,7 +187,7 @@ export function SiteHeader({
               return (
                 <Link
                   key={m}
-                  href={MODE_PATHS[m]}
+                  href={modePaths[m]}
                   aria-current={active ? "page" : undefined}
                   className={
                     "flex min-h-12 items-center justify-center gap-2.5 rounded-xl text-base font-semibold md:min-h-[60px] md:text-lg " +

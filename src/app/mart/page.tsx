@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
+import { martHomeDepartment } from "@/modules/catalogue/logic";
 import { getDepartments } from "@/modules/catalogue/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 
@@ -7,7 +8,7 @@ import { getCurrentMarket } from "@/modules/markets/queries";
 export default async function MartHome() {
   const market = await getCurrentMarket();
   const departments = market ? await getDepartments(market.id) : [];
-  const first = departments.find((d) => d.seller) ?? departments[0];
+  const first = martHomeDepartment(departments);
   if (first) redirect(`/mart/${first.slug}`);
   return (
     <EmptyState title="Mart shops are being set up">

@@ -1,4 +1,27 @@
-import type { OptionGroup, Product, RestaurantSort, SellerSummary, SortKey } from "./types";
+import type {
+  Department,
+  OptionGroup,
+  Product,
+  RestaurantSort,
+  SellerSummary,
+  SortKey,
+} from "./types";
+
+/** The department Mart opens on: the first one with a seller, else the first (brief §04). */
+export function martHomeDepartment<T extends Pick<Department, "seller">>(
+  departments: T[],
+): T | undefined {
+  return departments.find((d) => d.seller) ?? departments[0];
+}
+
+/**
+ * Where "Mart" links go. Pointing straight at the opening department (not at /mart, which only
+ * redirects there) saves a server trip and lets the link show its loading screen at once.
+ */
+export function martHomePath(departments: Pick<Department, "slug" | "seller">[]): string {
+  const first = martHomeDepartment(departments);
+  return first ? `/mart/${first.slug}` : "/mart";
+}
 
 /** Unit price of a dish with the chosen sizes/extras (paise). */
 export function unitPricePaise(
