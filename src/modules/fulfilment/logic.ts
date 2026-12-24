@@ -403,3 +403,28 @@ export const MARKET_SETTING_FIELDS = [
 
 export type MarketSettingKey = (typeof MARKET_SETTING_FIELDS)[number]["key"];
 export type MarketSettings = Record<MarketSettingKey, number>;
+
+/**
+ * The seller's Orders page, in the order a shop works: deliveries to decide, then today's and
+ * upcoming deliveries (soonest first), then earlier days' confirmed deliveries whose orders were
+ * never collected, then finished and cancelled ones (folded away).
+ */
+export function groupSellerRuns<
+  T extends { status: string; runDate: string; suborders: readonly { status: string }[] },
+>(runs: readonly T[], today: string) {
+  const live = new Set(["confirmed", "approved", "ready"]);
+  const toDecide: T[] = [];
+  const upcoming: T[] = [];
+  const notCollected: T[] = [];
+  const finished: T[] = [];
+  for (const r of runs) {
+    const hasLive = r.suborders.some((s) => live.has(s.status));
+    if (r.status === "awaiting_decision") toDecide.push(r);
+    else if (r.status === "open") upcoming.push(r);
+    else if (r.suborders.length === 0) continue;
+    else if (r.status === "confirmed" && r.runDate < today && hasLive) notCollected.push(r);
+    else if (r.status === "confirmed" && r.runDate >= today) upcoming.push(r);
+    else finished.push(r);
+  }
+  return { toDecide, upcoming, notCollected, finished };
+}
