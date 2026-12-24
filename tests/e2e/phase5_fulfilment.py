@@ -118,9 +118,18 @@ def add_first_available(page, path, candidates):
     raise RuntimeError(f"none of {candidates} can be added to the cart")
 
 
+def settled(page):
+    """Waits until the instant loading screen has been replaced by the page itself.
+
+    After a link click the address changes as soon as the loading screen shows, and "network
+    idle" returns at once (no new document), so reads must wait for this first."""
+    page.get_by_role("status", name="Loading", exact=True).first.wait_for(state="detached", timeout=20000)
+
+
 def goto(page, url):
     page.goto(url)
     page.wait_for_load_state("networkidle")
+    settled(page)
 
 
 def part(page):
@@ -185,6 +194,7 @@ def place_on_test_run(page, shop, win, fallback):
     sec.get_by_role("group", name=FALLBACK_GROUP).get_by_label(fallback).check()
     page.get_by_role("button", name="Place order").click()
     page.wait_for_url(re.compile(r"/orders/[0-9a-f-]{36}"), timeout=30000)
+    settled(page)
     page.wait_for_load_state("networkidle")
     url = page.url.split("?")[0]
     code = re.search(r"KN\d+-\d+", part(page).inner_text()).group(0)
@@ -449,14 +459,14 @@ with sync_playwright() as p:
         run_li = seller.locator("section[aria-labelledby='runs'] > ul > li", has_text=W2)
         run_li.get_by_role("link", name=re.compile("Packing list")).click()
         seller.wait_for_url(re.compile(r"/seller/orders/[0-9a-f-]{36}"))
-        seller.wait_for_load_state("networkidle")
+        settled(seller)
         ktext = seller.locator("main").inner_text()
         check("Packing list has the item and the order code",
               "Glucose Biscuits" in ktext and a_code in ktext and "Pack one bag per order" in ktext)
         seller.screenshot(path=f"{SHOTS}/p5-packing-phone.png", full_page=True)
         seller.get_by_role("link", name=re.compile("Go to pickup")).click()
         seller.wait_for_url(re.compile(r"/seller/pickup"))
-        seller.wait_for_load_state("networkidle")
+        settled(seller)
         pickup_url = seller.url
 
         # ── Pickup ──

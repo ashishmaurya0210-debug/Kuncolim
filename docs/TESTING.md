@@ -25,7 +25,9 @@ Catalogue demo data: `supabase/seed_catalogue.sql` (fictional shops; also marks 
 - `tests/db/fulfilment.sql` moves run times inside its own transaction to simulate the clock, and rolls everything back.
 - `tests/db/cart_closed_shop.sql` closes Kirana Store inside its own transaction; `tests/e2e/closed_shop.py` closes it for about a minute through the seller's Shop open switch and always reopens it.
 
-Pages stream in after an instant loading screen, so a browser check must wait for what it expects (`visible()` helper or `expect(...).to_be_visible()`), not read it once right after navigating.
+Pages stream in after an instant loading screen, so a browser check must wait for what it expects (`visible()` helper or `expect(...).to_be_visible()`), not read it once right after navigating. After a link click the address changes as soon as the loading screen shows, and "network idle" returns at once, so before reading a whole page (and before any "never shows X" check) wait for the loading screen to go (`settled()` in the Phase 5 test).
+
+Browser tests that need an item in stock pick the first available one from a short list, because the shop owner may have marked some out of stock. A test only switches back on an item it switched off itself.
 
 Between browser runs, clear the test users' `cart_items` and `last_workspace`, and set Cola and Classic Salted Chips back to available.
 
