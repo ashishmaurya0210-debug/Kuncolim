@@ -4,7 +4,7 @@ import { RunList } from "@/components/schedule/run-list";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
-import { decisionChoices } from "@/modules/fulfilment/logic";
+import { decisionChoices, groupSellerRuns } from "@/modules/fulfilment/logic";
 import { getSellerRequests, type SellerRequestView } from "@/modules/fulfilment/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { closeDueRuns } from "@/modules/orders/queries";
@@ -32,14 +32,12 @@ export default async function SellerOrdersPage() {
   const market = await getCurrentMarket();
   const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
+  const today = localDate(now, tz);
   const [allRuns, requests] = await Promise.all([
-    getSellerRuns(seller.id, localDate(now, tz)),
+    getSellerRuns(seller.id, today, { keepConfirmed: true }),
     getSellerRequests(seller.id),
   ]);
-  const toDecide = allRuns.filter((r) => r.status === "awaiting_decision");
-  const runs = allRuns.filter(
-    (r) => r.status !== "awaiting_decision" && (r.suborders.length > 0 || r.status === "open"),
-  );
+  const { toDecide, upcoming, notCollected, finished } = groupSellerRuns(allRuns, today);
 
   return (
     <div className="space-y-5">
@@ -103,8 +101,38 @@ export default async function SellerOrdersPage() {
         <h2 id="runs" className="font-bold">
           Deliveries
         </h2>
-        <RunList runs={runs} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
+        {upcoming.length ? (
+          <RunList runs={upcoming} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
+        ) : (
+          <p className="rounded-2xl border border-line bg-white p-4 text-sm text-muted">
+            No deliveries today or coming up. Add delivery times on the Schedule tab.
+          </p>
+        )}
       </section>
+
+      {notCollected.length ? (
+        <section aria-labelledby="not-collected" className="space-y-3">
+          <h2 id="not-collected" className="font-bold">
+            Not collected
+          </h2>
+          <p className="text-sm text-muted">
+            The delivery day has passed, so these orders can&rsquo;t be handed over any more. The
+            admin resolves them.
+          </p>
+          <RunList runs={notCollected} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
+        </section>
+      ) : null}
+
+      {finished.length ? (
+        <details className="rounded-2xl border border-line bg-white">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">
+            Finished and cancelled ({finished.length})
+          </summary>
+          <div className="border-t border-line p-3">
+            <RunList runs={finished} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
+          </div>
+        </details>
+      ) : null}
 
       {requests.length ? (
         <section aria-labelledby="requests" className="space-y-2">

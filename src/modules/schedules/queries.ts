@@ -141,13 +141,19 @@ function toRun(r: Row): SellerRunView {
  * A shop's runs from today on (and any older run still waiting for its decision), each with
  * its orders. No PINs: pickup credentials are never readable by sellers or admins.
  */
-export async function getSellerRuns(sellerId: string, fromDate: string): Promise<SellerRunView[]> {
+export async function getSellerRuns(
+  sellerId: string,
+  fromDate: string,
+  /** Also return confirmed deliveries from earlier days (orders still not collected). */
+  opts: { keepConfirmed?: boolean } = {},
+): Promise<SellerRunView[]> {
   const supabase = await createSupabaseServerClient();
+  const statuses = opts.keepConfirmed ? "awaiting_decision,confirmed" : "awaiting_decision";
   const { data, error } = await supabase
     .from("delivery_runs")
     .select(RUN_COLUMNS)
     .eq("seller_id", sellerId)
-    .or(`run_date.gte.${fromDate},status.eq.awaiting_decision`)
+    .or(`run_date.gte.${fromDate},status.in.(${statuses})`)
     .order("delivery_start_at")
     .limit(40);
   if (error) throw error;

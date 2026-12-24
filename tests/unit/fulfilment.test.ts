@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decisionText,
+  groupSellerRuns,
   moveBlockedText,
   movePreviewText,
   unavailablePreviewText,
@@ -246,5 +247,51 @@ describe("decision and out-of-stock wording", () => {
       "2 open orders include Milk. It will be removed from them at a revised price.",
     );
     expect(many.protected).toBeNull();
+  });
+});
+
+describe("seller Orders page grouping", () => {
+  const run = (id: string, status: string, runDate: string, orders: string[] = []) => ({
+    id,
+    status,
+    runDate,
+    suborders: orders.map((s) => ({ status: s })),
+  });
+  const today = "2026-12-24";
+
+  it("puts live deliveries first and folds finished ones (the 24 Dec case)", () => {
+    const g = groupSellerRuns(
+      [
+        run("yesterday-delivered-late", "confirmed", "2026-12-23", [
+          "approved",
+          "approved",
+          "approved",
+        ]),
+        run("test-1", "completed", today, ["cancelled", "collected"]),
+        run("test-2", "moved", today, ["cancelled"]),
+        run("today-5pm", "open", today, ["confirmed", "cancelled"]),
+        run("tomorrow", "open", "2026-12-25"),
+        run("closed-unused", "completed", today),
+        run("to-decide", "awaiting_decision", "2026-12-23", ["confirmed"]),
+      ],
+      today,
+    );
+    expect(g.toDecide.map((r) => r.id)).toEqual(["to-decide"]);
+    expect(g.upcoming.map((r) => r.id)).toEqual(["today-5pm", "tomorrow"]);
+    expect(g.notCollected.map((r) => r.id)).toEqual(["yesterday-delivered-late"]);
+    expect(g.finished.map((r) => r.id)).toEqual(["test-1", "test-2"]);
+  });
+
+  it("keeps today's confirmed delivery live and drops an earlier one with nothing left", () => {
+    const g = groupSellerRuns(
+      [
+        run("today-confirmed", "confirmed", today, ["approved"]),
+        run("old-all-cancelled", "confirmed", "2026-12-22", ["cancelled"]),
+      ],
+      today,
+    );
+    expect(g.upcoming.map((r) => r.id)).toEqual(["today-confirmed"]);
+    expect(g.notCollected).toEqual([]);
+    expect(g.finished.map((r) => r.id)).toEqual(["old-all-cancelled"]);
   });
 });
