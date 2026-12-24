@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   defaultSelection,
   formatDistance,
+  martHomeDepartment,
+  martHomePath,
   parseSort,
   sortProducts,
   sortRestaurants,
@@ -223,5 +225,28 @@ describe("seller product form", () => {
   it("makes category slugs", () => {
     expect(slugify("Dairy & Eggs")).toBe("dairy-eggs");
     expect(slugify("!!!")).toBe("category");
+  });
+});
+
+describe("Mart's opening department", () => {
+  const seller = { id: "s1" } as never;
+  const groceries = { slug: "groceries", seller };
+  const fruit = { slug: "fruit", seller };
+  const unassigned = { slug: "healthcare", seller: null };
+
+  it("opens on the first department that has a seller", () => {
+    expect(martHomeDepartment([unassigned, fruit, groceries])).toBe(fruit);
+    expect(martHomePath([unassigned, fruit, groceries])).toBe("/mart/fruit");
+  });
+
+  it("falls back to the first department when none has a seller", () => {
+    expect(martHomePath([unassigned, { slug: "stationery", seller: null }])).toBe(
+      "/mart/healthcare",
+    );
+  });
+
+  it("links to /mart when there are no departments yet", () => {
+    expect(martHomeDepartment([])).toBeUndefined();
+    expect(martHomePath([])).toBe("/mart");
   });
 });
