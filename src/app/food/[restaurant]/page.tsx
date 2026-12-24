@@ -97,6 +97,7 @@ export default async function RestaurantPage({
                   cartItemId={cart.simpleQuantities[p.id]?.itemId ?? null}
                   quantity={cart.simpleQuantities[p.id]?.quantity ?? 0}
                   customiseHref={p.hasOptions ? `/food/${slug}/${p.id}${tagQuery}` : null}
+                  shopOpen={restaurant.isOpen}
                 />
               </li>
             ))}

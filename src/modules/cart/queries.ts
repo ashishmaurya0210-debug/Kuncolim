@@ -15,7 +15,13 @@ export type CartLine = {
 };
 
 export type CartSellerGroup = {
-  seller: { id: string; name: string; kind: "mart" | "restaurant"; illustration: string | null };
+  seller: {
+    id: string;
+    name: string;
+    kind: "mart" | "restaurant";
+    illustration: string | null;
+    isOpen: boolean;
+  };
   lines: CartLine[];
   subtotalPaise: number;
 };
@@ -37,7 +43,7 @@ export async function getCart(userId: string | null): Promise<CartSummary> {
   const { data, error } = await supabase
     .from("cart_items")
     .select(
-      "id, quantity, option_value_ids, created_at, products(id, seller_id, category_id, name, description, pack_size, price_paise, diet, illustration, image_url, is_popular, sort_order, inventory(stock_mode, on_hand, reserved, approved, is_available), option_groups(id, option_values(id, name, price_delta_paise)), product_menu_tags(menu_tags(slug)), sellers(id, name, kind, illustration))",
+      "id, quantity, option_value_ids, created_at, products(id, seller_id, category_id, name, description, pack_size, price_paise, diet, illustration, image_url, is_popular, sort_order, inventory(stock_mode, on_hand, reserved, approved, is_available), option_groups(id, option_values(id, name, price_delta_paise)), product_menu_tags(menu_tags(slug)), sellers(id, name, kind, illustration, is_open))",
     )
     .eq("user_id", userId)
     .order("created_at");
@@ -81,6 +87,7 @@ export async function getCart(userId: string | null): Promise<CartSummary> {
           name: seller.name as string,
           kind: seller.kind as "mart" | "restaurant",
           illustration: (seller.illustration as string) ?? null,
+          isOpen: Boolean(seller.is_open),
         },
         lines: [],
         subtotalPaise: 0,

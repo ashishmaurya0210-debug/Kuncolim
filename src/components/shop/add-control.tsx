@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { setCartQuantityAction } from "@/modules/cart/actions";
 import { RestaurantConflictDialog } from "./conflict-dialog";
 import { useCartAdd } from "./use-cart-add";
@@ -11,6 +11,8 @@ type Props = {
   productId: string;
   productName: string;
   available: boolean;
+  /** A closed shop takes no new items; quantities already in the cart can only go down. */
+  shopOpen: boolean;
   /** Dishes with sizes/extras open their detail page instead of adding directly. */
   customiseHref: string | null;
   cartItemId: string | null;
@@ -25,6 +27,7 @@ export function AddControl({
   productId,
   productName,
   available,
+  shopOpen,
   customiseHref,
   cartItemId,
   quantity,
@@ -33,9 +36,16 @@ export function AddControl({
   const cart = useCartAdd();
   const [stepPending, startStep] = useTransition();
   const [optimisticQty, setOptimisticQty] = useOptimistic(quantity);
+  const [stepError, setStepError] = useState<string | null>(null);
   const limit = Math.min(20, maxQuantity ?? 20);
 
-  if (!available) {
+  const inCart = Boolean(optimisticQty > 0 && cartItemId);
+  // Closed shop: nothing new can be added; an item already in the cart keeps a stepper that
+  // can only go down (the server refuses increases too).
+  if (!shopOpen && !inCart) {
+    return <span className="text-sm font-semibold text-muted">Shop closed</span>;
+  }
+  if (shopOpen && !available) {
     return <span className="text-sm font-semibold text-muted">Out of stock</span>;
   }
 
@@ -56,13 +66,14 @@ export function AddControl({
     if (!cartItemId) return;
     startStep(async () => {
       setOptimisticQty(next);
-      await setCartQuantityAction(cartItemId, next);
+      const r = await setCartQuantityAction(cartItemId, next);
+      setStepError(r.status === "error" ? r.message : null);
     });
   }
 
   return (
     <div className="flex flex-col items-end gap-1">
-      {optimisticQty > 0 && cartItemId ? (
+      {inCart ? (
         <div
           className="flex min-h-10 items-center overflow-hidden rounded-lg bg-action text-action-foreground md:min-h-11"
           aria-busy={stepPending}
@@ -81,7 +92,7 @@ export function AddControl({
           <button
             type="button"
             onClick={() => step(optimisticQty + 1)}
-            disabled={optimisticQty >= limit}
+            disabled={!shopOpen || optimisticQty >= limit}
             className="grid size-10 place-items-center text-lg font-bold disabled:opacity-50"
             aria-label={`Add one more ${productName}`}
           >
@@ -106,9 +117,12 @@ export function AddControl({
           )}
         </button>
       )}
-      {cart.error ? (
+      {inCart && !shopOpen ? (
+        <p className="max-w-40 text-right text-xs text-muted">Shop closed</p>
+      ) : null}
+      {cart.error || stepError ? (
         <p role="alert" className="max-w-40 text-right text-xs text-danger">
-          {cart.error}
+          {cart.error ?? stepError}
         </p>
       ) : null}
       {cart.conflict ? (

@@ -11,14 +11,23 @@ type Props = {
   cartItemId: string | null;
   quantity: number;
   customiseHref: string | null;
+  /** False when the shop is closed: nothing new can be added. */
+  shopOpen: boolean;
 };
 
-export function ProductCard({ product, saved, cartItemId, quantity, customiseHref }: Props) {
+export function ProductCard({
+  product,
+  saved,
+  cartItemId,
+  quantity,
+  customiseHref,
+  shopOpen,
+}: Props) {
   return (
     <article
       className={
         "relative flex h-full min-w-0 flex-col rounded-2xl border border-line bg-white p-2.5 transition hover:shadow-md sm:p-3 md:p-4 " +
-        (product.available ? "" : "opacity-70")
+        (product.available && shopOpen ? "" : "opacity-70")
       }
       aria-label={product.name}
     >
@@ -46,6 +55,7 @@ export function ProductCard({ product, saved, cartItemId, quantity, customiseHre
           productId={product.id}
           productName={product.name}
           available={product.available}
+          shopOpen={shopOpen}
           customiseHref={customiseHref}
           cartItemId={cartItemId}
           quantity={quantity}

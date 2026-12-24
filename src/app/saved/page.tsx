@@ -18,7 +18,7 @@ export default async function SavedPage() {
     ? await supabase
         .from("products")
         .select(
-          "id, seller_id, category_id, name, description, pack_size, price_paise, diet, illustration, image_url, is_popular, sort_order, inventory(stock_mode, on_hand, reserved, approved, is_available), option_groups(id), product_menu_tags(menu_tags(slug)), sellers(slug, kind)",
+          "id, seller_id, category_id, name, description, pack_size, price_paise, diet, illustration, image_url, is_popular, sort_order, inventory(stock_mode, on_hand, reserved, approved, is_available), option_groups(id), product_menu_tags(menu_tags(slug)), sellers(slug, kind, is_open)",
         )
         .in("id", ids)
     : { data: [] };
@@ -40,7 +40,8 @@ export default async function SavedPage() {
             const seller = (Array.isArray(row.sellers) ? row.sellers[0] : row.sellers) as {
               slug: string;
               kind: string;
-            };
+              is_open: boolean;
+            } | null;
             return (
               <li key={p.id}>
                 <ProductCard
@@ -53,6 +54,7 @@ export default async function SavedPage() {
                       ? `/food/${seller.slug}/${p.id}`
                       : null
                   }
+                  shopOpen={Boolean(seller?.is_open)}
                 />
               </li>
             );

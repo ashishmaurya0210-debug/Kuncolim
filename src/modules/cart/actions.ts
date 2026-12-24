@@ -21,7 +21,8 @@ const addSchema = z.object({
 function friendly(message: string | undefined): string {
   if (!message) return "Could not update your cart. Try again.";
   if (/only students/i.test(message)) return "Switch to your student workspace to shop.";
-  if (/out of stock|no longer available|choose|invalid option/i.test(message)) return message;
+  if (/out of stock|no longer available|choose|invalid option|is closed/i.test(message))
+    return message;
   return "Could not update your cart. Try again.";
 }
 
