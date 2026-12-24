@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
-import { RunList } from "@/components/schedule/run-list";
+import { OrderList, RunList } from "@/components/schedule/run-list";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
@@ -12,6 +13,7 @@ import { dayLabel, formatClock, formatWindow, localDate } from "@/modules/runs/l
 import { getSellerRuns } from "@/modules/schedules/queries";
 import { getMySeller } from "@/modules/seller/queries";
 import { DecisionPanel } from "@/components/fulfilment/decision-panel";
+import { OrdersTabs } from "./orders-tabs";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -44,7 +46,7 @@ export default async function SellerOrdersPage() {
       getSellerRequests(seller.id),
     ]);
   }
-  const { toDecide, upcoming, notCollected, finished } = groupSellerRuns(allRuns, today);
+  const { toDecide, upcoming, finished, earlierNotCollected } = groupSellerRuns(allRuns, today);
 
   return (
     <div className="space-y-5">
@@ -55,6 +57,19 @@ export default async function SellerOrdersPage() {
           their order code and private PIN at pickup.
         </p>
       </div>
+
+      <OrdersTabs active="current" />
+
+      {earlierNotCollected ? (
+        <p role="note" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          {earlierNotCollected} order{earlierNotCollected === 1 ? "" : "s"} from earlier days{" "}
+          {earlierNotCollected === 1 ? "wasn’t" : "weren’t"} collected. The admin resolves{" "}
+          {earlierNotCollected === 1 ? "it" : "them"}.{" "}
+          <Link href="/seller/orders/history" className="font-semibold text-action underline">
+            See History
+          </Link>
+        </p>
+      ) : null}
 
       {toDecide.length ? (
         <section aria-labelledby="decide" className="space-y-3">
@@ -73,6 +88,7 @@ export default async function SellerOrdersPage() {
               <article
                 key={r.id}
                 className="space-y-3 rounded-2xl border-2 border-amber-300 bg-white p-4"
+                data-run-date={r.runDate}
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="font-bold">
@@ -98,6 +114,17 @@ export default async function SellerOrdersPage() {
                   orderCount={open.length}
                   timeZone={tz}
                 />
+                <Link
+                  href={`/seller/orders/${r.id}`}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-action"
+                >
+                  Packing list and orders →
+                </Link>
+                {open.length ? (
+                  <div className="-mx-4 -mb-4">
+                    <OrderList orders={open} />
+                  </div>
+                ) : null}
               </article>
             );
           })}
@@ -116,19 +143,6 @@ export default async function SellerOrdersPage() {
           </p>
         )}
       </section>
-
-      {notCollected.length ? (
-        <section aria-labelledby="not-collected" className="space-y-3">
-          <h2 id="not-collected" className="font-bold">
-            Not collected
-          </h2>
-          <p className="text-sm text-muted">
-            The delivery day has passed, so these orders can&rsquo;t be handed over any more. The
-            admin resolves them.
-          </p>
-          <RunList runs={notCollected} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
-        </section>
-      ) : null}
 
       {finished.length ? (
         <details className="rounded-2xl border border-line bg-white">

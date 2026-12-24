@@ -6,6 +6,7 @@ import {
   type MarketSettings,
 } from "@/modules/fulfilment/logic";
 import { SUBORDER_COLUMNS, toSuborder, type SuborderView } from "@/modules/orders/queries";
+import { addDays } from "@/modules/runs/logic";
 
 type Row = Record<string, unknown>;
 
@@ -158,6 +159,48 @@ export async function getSellerRuns(
     .limit(40);
   if (error) throw error;
   return ((data ?? []) as Row[]).map(toRun);
+}
+
+// Only deliveries that had at least one order.
+const RUN_WITH_ORDERS_COLUMNS = RUN_COLUMNS.replace(
+  `suborders(${SUBORDER_COLUMNS})`,
+  `suborders!inner(${SUBORDER_COLUMNS})`,
+);
+
+/**
+ * History page: a shop's deliveries that had orders in the `days` days before `before`
+ * ("YYYY-MM-DD", not included), newest first, and whether anything older exists.
+ */
+export async function getSellerHistory(
+  sellerId: string,
+  before: string,
+  days: number,
+): Promise<{ runs: SellerRunView[]; from: string; hasOlder: boolean }> {
+  const supabase = await createSupabaseServerClient();
+  const from = addDays(before, -days);
+  const [page, older] = await Promise.all([
+    supabase
+      .from("delivery_runs")
+      .select(RUN_WITH_ORDERS_COLUMNS)
+      .eq("seller_id", sellerId)
+      .gte("run_date", from)
+      .lt("run_date", before)
+      .order("delivery_start_at", { ascending: false })
+      .limit(80),
+    supabase
+      .from("delivery_runs")
+      .select("id, suborders!inner(id)")
+      .eq("seller_id", sellerId)
+      .lt("run_date", from)
+      .limit(1),
+  ]);
+  if (page.error) throw page.error;
+  if (older.error) throw older.error;
+  return {
+    runs: ((page.data ?? []) as unknown as Row[]).map(toRun),
+    from,
+    hasOlder: (older.data ?? []).length > 0,
+  };
 }
 
 /** One run of a shop with its orders (RLS: that shop's members and admins). */

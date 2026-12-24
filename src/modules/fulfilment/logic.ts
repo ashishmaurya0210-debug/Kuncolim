@@ -404,27 +404,78 @@ export const MARKET_SETTING_FIELDS = [
 export type MarketSettingKey = (typeof MARKET_SETTING_FIELDS)[number]["key"];
 export type MarketSettings = Record<MarketSettingKey, number>;
 
+const LIVE_ORDER = new Set(["confirmed", "approved", "ready"]);
+
 /**
- * The seller's Orders page, in the order a shop works: deliveries to decide, then today's and
- * upcoming deliveries (soonest first), then earlier days' confirmed deliveries whose orders were
- * never collected, then finished and cancelled ones (folded away).
+ * The seller's Orders page shows only today and later (owner, 24 Dec): deliveries to decide, then
+ * today's and upcoming deliveries (soonest first; orders placed after today's order-by time go to
+ * tomorrow's), then today's finished and cancelled ones (folded away). Earlier days are on the
+ * History page; only a count of their uncollected orders is kept here, for a notice.
  */
 export function groupSellerRuns<
   T extends { status: string; runDate: string; suborders: readonly { status: string }[] },
 >(runs: readonly T[], today: string) {
-  const live = new Set(["confirmed", "approved", "ready"]);
   const toDecide: T[] = [];
   const upcoming: T[] = [];
-  const notCollected: T[] = [];
   const finished: T[] = [];
+  // Orders still open on an earlier day's delivery: never handed over (History shows them).
+  let earlierNotCollected = 0;
   for (const r of runs) {
-    const hasLive = r.suborders.some((s) => live.has(s.status));
+    if (r.runDate < today) {
+      earlierNotCollected += r.suborders.filter((s) => LIVE_ORDER.has(s.status)).length;
+      continue;
+    }
     if (r.status === "awaiting_decision") toDecide.push(r);
-    else if (r.status === "open") upcoming.push(r);
-    else if (r.suborders.length === 0) continue;
-    else if (r.status === "confirmed" && r.runDate < today && hasLive) notCollected.push(r);
-    else if (r.status === "confirmed" && r.runDate >= today) upcoming.push(r);
-    else finished.push(r);
+    else if (r.status === "open" || r.status === "confirmed") upcoming.push(r);
+    else if (r.suborders.length) finished.push(r);
   }
-  return { toDecide, upcoming, notCollected, finished };
+  return { toDecide, upcoming, finished, earlierNotCollected };
+}
+
+/**
+ * Newest first (owner, 24 Dec): the order that joined the delivery last is at the top. An order
+ * the shop moved in or the student rescheduled counts from when it arrived; ties by code.
+ */
+export function newestFirst<T extends { arrivedAt: Date; code: string }>(
+  orders: readonly T[],
+): T[] {
+  return [...orders].sort(
+    (a, b) =>
+      b.arrivedAt.getTime() - a.arrivedAt.getTime() ||
+      b.code.localeCompare(a.code, "en", { numeric: true }),
+  );
+}
+
+/** What happened to an earlier day's delivery, for the seller's History. */
+export function historySummary(run: {
+  status: string;
+  suborders: readonly { status: string; codPaise: number }[];
+}): { outcome: string; needsAdmin: boolean; counts: string; cashPaise: number } {
+  const count = (pred: (s: { status: string }) => boolean) => run.suborders.filter(pred).length;
+  const open = count((s) => LIVE_ORDER.has(s.status));
+  const collected = run.suborders.filter((s) => s.status === "collected");
+  const cancelled = count((s) => s.status === "cancelled");
+  const noShow = count((s) => s.status === "no_show");
+  const outcome =
+    run.status === "awaiting_decision"
+      ? "Not decided — the admin resolves it"
+      : open
+        ? "Not collected — the admin resolves it"
+        : run.status === "moved"
+          ? "Moved"
+          : run.status === "cancelled"
+            ? "Cancelled"
+            : "Completed";
+  const parts = [
+    open ? `${open} not collected` : "",
+    collected.length ? `${collected.length} collected` : "",
+    noShow ? `${noShow} no-show${noShow === 1 ? "" : "s"}` : "",
+    cancelled ? `${cancelled} cancelled` : "",
+  ].filter(Boolean);
+  return {
+    outcome,
+    needsAdmin: open > 0,
+    counts: parts.join(" · "),
+    cashPaise: collected.reduce((sum, s) => sum + s.codPaise, 0),
+  };
 }

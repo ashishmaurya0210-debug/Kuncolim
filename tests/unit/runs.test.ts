@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   dayLabel,
   formatClock,
   formatWindow,
@@ -89,5 +90,13 @@ describe("pickNextRun", () => {
       totalPaise: 25000,
       minimumPaise: 100000,
     });
+  });
+});
+
+describe("addDays", () => {
+  it("moves a calendar date across months and years", () => {
+    expect(addDays("2026-12-24", -7)).toBe("2026-12-17");
+    expect(addDays("2026-12-28", 7)).toBe("2027-01-04");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
 });

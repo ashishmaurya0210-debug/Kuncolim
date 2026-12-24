@@ -44,6 +44,7 @@
 | D38 | Pilot behaviour record is observation only, one late cancellation per checkout, test accounts excluded, never used to penalise retrospectively.                                                                                                       |
 | D39 | Food: never moved or rescheduled; 7-minute window kept. Further food changes pending from the owner.                                                                                                                                                  |
 | D40 | A closed shop takes no new cart items (no adding, no raising quantities); items already in the cart stay and can be ordered when it reopens (24 Dec 2026).                                                                                            |
+| D41 | Seller Orders shows only today's and upcoming deliveries; earlier days are under History. Orders are listed newest first (24 Dec 2026).                                                                                                               |
 
 ## Engineering choices
 

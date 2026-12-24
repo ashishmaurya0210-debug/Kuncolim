@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatPaise } from "@/lib/money";
-import { carriedOverLabel } from "@/modules/fulfilment/logic";
+import { carriedOverLabel, newestFirst } from "@/modules/fulfilment/logic";
 import type { SuborderView } from "@/modules/orders/queries";
 import { STATUS_LABELS } from "@/modules/orders/receipt";
 import { dayLabel, formatClock, formatWindow } from "@/modules/runs/logic";
@@ -8,14 +8,24 @@ import type { SellerRunView } from "@/modules/schedules/queries";
 
 const OPEN = new Set(["confirmed", "approved", "ready"]);
 
-function OrderRow({ s }: { s: SuborderView }) {
+function OrderRow({ s, earlierDay }: { s: SuborderView; earlierDay?: boolean }) {
   const carried = carriedOverLabel(s.carriedOver);
+  // An earlier day's order still open was never handed over: it can't be collected any more.
+  const missed = earlierDay && OPEN.has(s.status);
   return (
-    <li className="px-4 py-3 text-sm">
+    <li
+      className="px-4 py-3 text-sm"
+      data-order-code={s.code}
+      data-arrived-at={s.arrivedAt.toISOString()}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-base font-bold tabular-nums">{s.code}</span>
-        <span className={s.status === "cancelled" ? "text-danger" : "text-muted"}>
-          {STATUS_LABELS[s.status]}
+        <span
+          className={
+            s.status === "cancelled" ? "text-danger" : missed ? "text-amber-700" : "text-muted"
+          }
+        >
+          {missed ? "Not handed over" : STATUS_LABELS[s.status]}
         </span>
       </div>
       <p className="text-muted">
@@ -24,7 +34,7 @@ function OrderRow({ s }: { s: SuborderView }) {
           ? "agreed to move if the minimum is missed"
           : "cancel if the minimum is missed"}
       </p>
-      {carried && OPEN.has(s.status) ? (
+      {carried && OPEN.has(s.status) && !missed ? (
         <p className="font-semibold text-amber-700">{carried}</p>
       ) : null}
       <ul className="mt-1">
@@ -38,10 +48,32 @@ function OrderRow({ s }: { s: SuborderView }) {
           </li>
         ))}
       </ul>
-      {OPEN.has(s.status) ? (
+      {missed ? (
+        <p className="mt-1 text-muted">{formatPaise(s.codPaise)} was due in cash</p>
+      ) : OPEN.has(s.status) ? (
         <p className="mt-1 font-semibold">Collect in cash: {formatPaise(s.codPaise)}</p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * Orders with their items, newest first (codes, items, gate, cash — never PINs). `earlierDay`:
+ * the delivery day has passed, so open orders show as not handed over instead of cash to collect.
+ */
+export function OrderList({
+  orders,
+  earlierDay,
+}: {
+  orders: readonly SuborderView[];
+  earlierDay?: boolean;
+}) {
+  return (
+    <ul className="divide-y divide-line border-t border-line">
+      {newestFirst(orders).map((s) => (
+        <OrderRow key={s.id} s={s} earlierDay={earlierDay} />
+      ))}
+    </ul>
   );
 }
 
@@ -105,7 +137,11 @@ export function RunList({
         const open = r.status === "open" && r.cutoffAt.getTime() > now.getTime();
         const cod = live.reduce((sum, s) => sum + s.codPaise, 0);
         return (
-          <li key={r.id} className="rounded-2xl border border-line bg-white">
+          <li
+            key={r.id}
+            className="rounded-2xl border border-line bg-white"
+            data-run-date={r.runDate}
+          >
             <div className="space-y-2 px-4 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-bold">
@@ -155,23 +191,13 @@ export function RunList({
                 </Link>
               ) : null}
             </div>
-            {showOrders && live.length ? (
-              <ul className="divide-y divide-line border-t border-line">
-                {live.map((s) => (
-                  <OrderRow key={s.id} s={s} />
-                ))}
-              </ul>
-            ) : null}
+            {showOrders && live.length ? <OrderList orders={live} /> : null}
             {showOrders && done.length ? (
               <details className="border-t border-line text-sm">
                 <summary className="cursor-pointer px-4 py-2 text-muted">
                   {done.length} cancelled or finished order{done.length === 1 ? "" : "s"}
                 </summary>
-                <ul className="divide-y divide-line">
-                  {done.map((s) => (
-                    <OrderRow key={s.id} s={s} />
-                  ))}
-                </ul>
+                <OrderList orders={done} />
               </details>
             ) : null}
           </li>
