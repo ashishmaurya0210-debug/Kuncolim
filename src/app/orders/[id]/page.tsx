@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
-import { requireViewer } from "@/modules/auth/session";
+import { getSessionUserId, requireViewer } from "@/modules/auth/session";
 import { CANCEL_KIND_LABELS, type SuborderOptions } from "@/modules/fulfilment/logic";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import {
@@ -75,17 +75,28 @@ function toActions(s: SuborderView, o: SuborderOptions, now: Date, tz: string): 
 export default async function OrderPage({ params, searchParams }: PageProps<"/orders/[id]">) {
   await connection();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const viewer = await requireViewer(`/orders/${id}`);
+  const path = `/orders/${id}`;
+  // Signed-in id first (no database trip), then viewer, order, options and market together.
+  const userId = (await getSessionUserId()) ?? (await requireViewer(path)).id;
   if (!z.uuid().safeParse(id).success) notFound();
-  await closeDueRuns();
-  const [order, options, market] = await Promise.all([
-    getMyOrder(viewer.id, id),
+  const [, firstOrder, firstOptions, market] = await Promise.all([
+    requireViewer(path),
+    getMyOrder(userId, id),
     getMyOrderOptions(id),
     getCurrentMarket(),
   ]);
+  let order = firstOrder;
+  let options = firstOptions;
   if (!order) notFound();
-  const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
+  // The minute job closes deliveries at the order-by time. If this order's delivery is due but
+  // not closed yet, close it now and read again, so the page never shows a stale state.
+  if (order.suborders.some((s) => s.runStatus === "open" && s.cutoffAt <= now)) {
+    await closeDueRuns();
+    [order, options] = await Promise.all([getMyOrder(userId, id), getMyOrderOptions(id)]);
+    if (!order) notFound();
+  }
+  const tz = market?.timezone ?? DEFAULT_TIMEZONE;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">

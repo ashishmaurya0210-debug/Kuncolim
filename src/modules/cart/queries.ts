@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toProduct } from "@/modules/catalogue/queries";
 import type { Product } from "@/modules/catalogue/types";
@@ -34,11 +35,16 @@ export type CartSummary = {
   simpleQuantities: Record<string, { itemId: string; quantity: number }>;
 };
 
-const EMPTY: CartSummary = { groups: [], itemCount: 0, totalPaise: 0, simpleQuantities: {} };
+export const EMPTY_CART: CartSummary = {
+  groups: [],
+  itemCount: 0,
+  totalPaise: 0,
+  simpleQuantities: {},
+};
 
 /** The signed-in user's cart, priced from current catalogue data (never stored prices). */
-export async function getCart(userId: string | null): Promise<CartSummary> {
-  if (!userId) return EMPTY;
+async function getCartUncached(userId: string | null): Promise<CartSummary> {
+  if (!userId) return EMPTY_CART;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("cart_items")
@@ -107,3 +113,6 @@ export async function getCart(userId: string | null): Promise<CartSummary> {
   );
   return { groups: ordered, itemCount, totalPaise, simpleQuantities };
 }
+
+/** Once per request (React cache), so layouts and pages share one lookup. */
+export const getCart = cache(getCartUncached);

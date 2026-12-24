@@ -16,8 +16,10 @@ export const metadata: Metadata = { title: "Checkout" };
 
 export default async function CheckoutPage() {
   await connection();
-  await requireViewer("/checkout");
-  const { market, isStudent, cart } = await getShopContext();
+  const [, { market, isStudent, cart }] = await Promise.all([
+    requireViewer("/checkout"),
+    getShopContext(),
+  ]);
 
   if (!market || !isStudent) {
     return (

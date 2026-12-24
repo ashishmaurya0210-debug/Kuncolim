@@ -1,16 +1,20 @@
 import { AccessDenied } from "@/components/access-denied";
 import { EmptyState } from "@/components/empty-state";
-import { hasRole, requireViewer } from "@/modules/auth/session";
+import { getSessionUserId, hasRole, requireViewer } from "@/modules/auth/session";
 import { getMySeller } from "@/modules/seller/queries";
 import { SellerNav } from "./seller-nav";
 import { ShopOpenToggle } from "./shop-open-toggle";
 
 // Server-side role check. The proxy only ensures the user is signed in.
 export default async function SellerLayout({ children }: LayoutProps<"/seller">) {
-  const viewer = await requireViewer("/seller");
+  // Viewer and shop are read together (once per request, shared with the page).
+  const userId = await getSessionUserId();
+  const [viewer, seller] = await Promise.all([
+    requireViewer("/seller"),
+    userId ? getMySeller(userId) : Promise.resolve(null),
+  ]);
   if (!hasRole(viewer, "seller")) return <AccessDenied area="seller workspace" />;
 
-  const seller = await getMySeller(viewer.id);
   if (!seller) {
     return (
       <EmptyState title="Your shop isn't linked yet">

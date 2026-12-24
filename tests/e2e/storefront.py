@@ -22,6 +22,15 @@ def check(name, cond):
     print(("PASS " if cond else "FAIL ") + name, flush=True)
 
 
+def visible(locator, timeout=15000):
+    """Waits for the element (pages now stream in after an instant loading screen)."""
+    try:
+        locator.first.wait_for(state="visible", timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
 def login(page, email):
     page.goto(f"{BASE}/login")
     page.fill("input[name=email]", email)
@@ -65,13 +74,13 @@ with sync_playwright() as p:
           and colour(page, "header a[href='/orders']") == "rgb(255, 246, 204)")
     check("Logo bag is black-green, K is yellow",
           page.evaluate("getComputedStyle(document.querySelector('header svg path:nth-of-type(3)')).fill") == "rgb(23, 41, 24)")
-    check("Search bar sits in the header", page.locator("header input[type=search]").first.is_visible())
+    check("Search bar sits in the header", visible(page.locator("header input[type=search]").first))
     check("Inactive mode tab is light grey #F6F6F6",
           colour(page, "nav[aria-label='Shopping mode'] a:not([aria-current])") == "rgb(246, 246, 246)")
     check("Active department has a green underline",
           colour(page, "nav[aria-label=Departments] [aria-current=page]", "borderBottomColor") == "rgb(11, 117, 34)")
     check("Categories card with Popular highlighted",
-          page.get_by_role("heading", name="Categories").is_visible()
+          visible(page.get_by_role("heading", name="Categories"))
           and colour(page, "nav[aria-label=Categories] [aria-current=true]") == "rgb(239, 249, 238)")
     check("No Sponsored column without a live ad", page.get_by_role("complementary", name="Sponsored").count() == 0)
 
@@ -80,7 +89,7 @@ with sync_playwright() as p:
     page.keyboard.press("Enter")
     page.wait_for_url(re.compile(r"/mart/groceries\?q=bread"))
     expect(page.get_by_role("heading", name="Results for “bread”")).to_be_visible()
-    check("Header search finds White Bread in Groceries", page.get_by_role("article", name="White Bread").is_visible())
+    check("Header search finds White Bread in Groceries", visible(page.get_by_role("article", name="White Bread")))
     page.goto(f"{BASE}/food")
     check("Food header is red #DF243F", colour(page, "header") == "rgb(223, 36, 63)")
     check("Food logo turns white", page.evaluate("getComputedStyle(document.querySelector('header svg path:nth-of-type(3)')).fill") == "rgb(255, 255, 255)")
@@ -89,15 +98,15 @@ with sync_playwright() as p:
     page.wait_for_url(re.compile(r"/food\?q=paneer"))
     expect(page.get_by_role("heading", name="Results for “paneer”")).to_be_visible()
     names = page.locator("article, ul.grid h3").all_inner_texts()
-    check("Food search finds restaurants serving paneer dishes", any("Bun Street" in n for n in names) or page.get_by_text("Paneer Burger").is_visible())
+    check("Food search finds restaurants serving paneer dishes", any("Bun Street" in n for n in names) or visible(page.get_by_text("Paneer Burger")))
 
     # Saved and Orders buttons.
     page.locator("header a[href='/orders']").click()
     page.wait_for_url(re.compile("/orders"))
-    check("Orders button opens Your orders", page.get_by_role("heading", name="Your orders").is_visible())
+    check("Orders button opens Your orders", visible(page.get_by_role("heading", name="Your orders")))
     page.locator("header a[href='/saved']").click()
     page.wait_for_url(re.compile("/saved"))
-    check("Saved button opens Saved items", page.get_by_role("heading", name="Saved items").is_visible())
+    check("Saved button opens Saved items", visible(page.get_by_role("heading", name="Saved items")))
 
     # Mart / Food Court tabs only on shopping pages.
     tabs_on = []
@@ -134,7 +143,7 @@ with sync_playwright() as p:
     admin = admin_ctx.new_page()
     login(admin, "admin@kuncolim.test")
     admin.goto(f"{BASE}/admin/ads")
-    check("Admin has an Ads screen", admin.get_by_role("heading", name="Ads", exact=True).is_visible())
+    check("Admin has an Ads screen", visible(admin.get_by_role("heading", name="Ads", exact=True)))
     admin.fill("#title", "Mango season")
     admin.fill("#linkPath", "https://evil.example")
     admin.get_by_role("button", name="Add ad").click()
@@ -156,7 +165,7 @@ with sync_playwright() as p:
     login(student, "student@kuncolim.test")
     student.goto(f"{BASE}/mart/groceries")
     ad = student.get_by_role("complementary", name="Sponsored")
-    check("Students see the Sponsored column on Mart", ad.is_visible() and "Mango season" in ad.inner_text())
+    check("Students see the Sponsored column on Mart", visible(ad) and "Mango season" in ad.inner_text())
     check("Ad does not show on Food Court (Mart placement)",
           student.goto(f"{BASE}/food") and student.get_by_role("complementary", name="Sponsored").count() == 0)
     student.goto(f"{BASE}/mart/groceries")
@@ -216,7 +225,7 @@ with sync_playwright() as p:
         small.close()
     check("Phone header stays on one row at 320 and 375 px", all(one_row))
     anon.goto(f"{BASE}/mart/groceries")
-    check("Signed-out header shows Sign in and gates", anon.get_by_role("link", name="Sign in").is_visible()
+    check("Signed-out header shows Sign in and gates", visible(anon.get_by_role("link", name="Sign in"))
           and "Hostel Gate 1" in anon.locator("header").inner_text())
 
     browser.close()

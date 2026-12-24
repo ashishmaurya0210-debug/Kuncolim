@@ -6,9 +6,9 @@ import { CONTAINER } from "@/lib/layout";
 import { ViewCartBar } from "@/components/view-cart-bar";
 import { formatPaise } from "@/lib/money";
 import { MODE_HEADER } from "@/lib/mode";
-import { getViewer, hasRole } from "@/modules/auth/session";
+import { getSessionUserId, getViewer, hasRole } from "@/modules/auth/session";
 import { initialsOf } from "@/modules/auth/types";
-import { getCart } from "@/modules/cart/queries";
+import { EMPTY_CART, getCart } from "@/modules/cart/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
 
@@ -29,12 +29,19 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [market, viewer, h] = await Promise.all([getCurrentMarket(), getViewer(), headers()]);
-  const mode = h.get(MODE_HEADER) === "food" ? "food" : "mart";
-  const [cart, dropPoints] = await Promise.all([
-    getCart(hasRole(viewer, "student") ? (viewer?.id ?? null) : null),
-    market ? getDropPoints(market.id) : Promise.resolve([]),
+  // One round trip: profile, roles, cart and pickup points are read together (each once per
+  // request, shared with the page).
+  const userId = await getSessionUserId();
+  const marketP = getCurrentMarket();
+  const [market, viewer, h, fullCart, dropPoints] = await Promise.all([
+    marketP,
+    getViewer(),
+    headers(),
+    getCart(userId),
+    marketP.then((m) => (m ? getDropPoints(m.id) : [])),
   ]);
+  const mode = h.get(MODE_HEADER) === "food" ? "food" : "mart";
+  const cart = hasRole(viewer, "student") ? fullCart : EMPTY_CART;
   const selectedDropPoint = await getSelectedDropPoint(dropPoints);
 
   return (

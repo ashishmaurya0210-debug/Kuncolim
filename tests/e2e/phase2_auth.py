@@ -13,6 +13,14 @@ def check(name, cond):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name)
 
+def visible(locator, timeout=15000):
+    """Waits for the element: pages stream in after an instant loading screen."""
+    try:
+        locator.first.wait_for(state="visible", timeout=timeout)
+        return True
+    except Exception:
+        return False
+
 
 def login(page, email, next_path="/mart"):
     page.goto(f"{BASE}/login?next={next_path}")
@@ -32,7 +40,7 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/seller")
     check("signed-out /seller redirects to login", "/login?next=%2Fseller" in page.url)
     page.goto(f"{BASE}/mart")
-    check("signed-out header shows Sign in", page.get_by_role("link", name="Sign in").is_visible())
+    check("signed-out header shows Sign in", visible(page.get_by_role("link", name="Sign in")))
 
     # 2. Sign-up with a non-college email is refused before any email is sent.
     page.goto(f"{BASE}/signup")
@@ -59,7 +67,7 @@ with sync_playwright() as p:
     login(page, "student@kuncolim.test", "/account")
     check("student returns to /account after login", page.url.endswith("/account"))
     check("student header shows initials TS", page.get_by_role("link", name="Your account").inner_text().strip() == "TS")
-    check("student role shown", page.get_by_text("Student", exact=True).is_visible())
+    check("student role shown", visible(page.get_by_text("Student", exact=True)))
     page.screenshot(path=f"{SHOTS}/phase2-account-student.png", full_page=True)
 
     page.fill("input[name=phone]", "12345")
@@ -73,9 +81,9 @@ with sync_playwright() as p:
     check("phone saved and normalised", page.input_value("input[name=phone]") == "9876543210")
 
     page.goto(f"{BASE}/seller")
-    check("student blocked from seller workspace", page.get_by_text("have access to the seller workspace").is_visible())
+    check("student blocked from seller workspace", visible(page.get_by_text("have access to the seller workspace")))
     page.goto(f"{BASE}/admin")
-    check("student blocked from admin workspace", page.get_by_text("have access to the admin workspace").is_visible())
+    check("student blocked from admin workspace", visible(page.get_by_text("have access to the admin workspace")))
     page.screenshot(path=f"{SHOTS}/phase2-student-denied.png")
 
     page.goto(f"{BASE}/account")
@@ -92,14 +100,14 @@ with sync_playwright() as p:
     check("seller opens seller workspace (Orders)",
           "/seller/orders" in page.url and page.get_by_role("heading", name="Orders", exact=True).count() == 1)
     page.goto(f"{BASE}/admin")
-    check("seller blocked from admin", page.get_by_text("have access to the admin workspace").is_visible())
+    check("seller blocked from admin", visible(page.get_by_text("have access to the admin workspace")))
     ctx.close()
 
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "admin@kuncolim.test", "/admin")
     check("admin opens admin workspace (Overview)",
-          page.url.rstrip("/").endswith("/admin") and page.get_by_role("heading", name="Overview").is_visible())
+          page.url.rstrip("/").endswith("/admin") and visible(page.get_by_role("heading", name="Overview")))
     page.goto(f"{BASE}/food")
     page.screenshot(path=f"{SHOTS}/phase2-food-signed-in.png")
     ctx.close()

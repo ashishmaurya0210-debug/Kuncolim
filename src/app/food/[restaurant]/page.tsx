@@ -6,6 +6,7 @@ import { MapPinIcon } from "@/components/icons";
 import { ProductCard } from "@/components/shop/product-card";
 import { formatDistance } from "@/modules/catalogue/logic";
 import { getMenuTags, getSellerBySlug, getSellerProducts } from "@/modules/catalogue/queries";
+import { getCurrentMarket } from "@/modules/markets/queries";
 import { getShopContext } from "@/modules/shop/context";
 
 export async function generateMetadata({
@@ -20,16 +21,17 @@ export default async function RestaurantPage({
   searchParams,
 }: PageProps<"/food/[restaurant]">) {
   const [{ restaurant: slug }, sp] = await Promise.all([params, searchParams]);
-  const { market, cart, saved } = await getShopContext();
+  const market = await getCurrentMarket();
   if (!market) notFound();
 
-  const restaurant = await getSellerBySlug(market.id, slug, "restaurant");
-  if (!restaurant) notFound();
-
-  const [tags, products] = await Promise.all([
+  // Round 1: the shopper, the restaurant and the menu tags together; round 2: the dishes.
+  const [{ cart, saved }, restaurant, tags] = await Promise.all([
+    getShopContext(),
+    getSellerBySlug(market.id, slug, "restaurant"),
     getMenuTags(market.id),
-    getSellerProducts(restaurant.id),
   ]);
+  if (!restaurant) notFound();
+  const products = await getSellerProducts(restaurant.id);
   const tag = typeof sp.tag === "string" ? (tags.find((t) => t.slug === sp.tag) ?? null) : null;
   // Category-first path keeps the filter until the student asks for the full menu (brief §05).
   const dishes = tag ? products.filter((p) => p.tagSlugs.includes(tag.slug)) : products;

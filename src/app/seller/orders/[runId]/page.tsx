@@ -34,15 +34,24 @@ export default async function SellerRunPage({ params }: PageProps<"/seller/order
   if (!z.uuid().safeParse(runId).success) notFound();
   const seller = await getMySeller(viewer.id);
   if (!seller) return null;
-  await closeDueRuns();
-  const [run, market, requests] = await Promise.all([
+  const [firstRun, market, firstRequests] = await Promise.all([
     getSellerRun(seller.id, runId),
     getCurrentMarket(),
     getSellerRequests(seller.id),
   ]);
+  let run = firstRun;
+  let requests = firstRequests;
   if (!run) notFound();
-  const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
+  if (run.status === "open" && run.cutoffAt <= now) {
+    await closeDueRuns();
+    [run, requests] = await Promise.all([
+      getSellerRun(seller.id, runId),
+      getSellerRequests(seller.id),
+    ]);
+    if (!run) notFound();
+  }
+  const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const pending = requests.filter((q) => q.status === "pending");
   const pendingFor = (id: string) => pending.some((q) => q.suborderId === id || q.runId === id);
 

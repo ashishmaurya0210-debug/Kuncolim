@@ -28,15 +28,22 @@ export default async function SellerOrdersPage() {
   const viewer = await requireViewer("/seller/orders");
   const seller = await getMySeller(viewer.id);
   if (!seller) return null;
-  await closeDueRuns();
   const market = await getCurrentMarket();
   const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
   const today = localDate(now, tz);
-  const [allRuns, requests] = await Promise.all([
+  let [allRuns, requests] = await Promise.all([
     getSellerRuns(seller.id, today, { keepConfirmed: true }),
     getSellerRequests(seller.id),
   ]);
+  // Close a delivery whose order-by time has just passed (the minute job may not have run yet).
+  if (allRuns.some((r) => r.status === "open" && r.cutoffAt <= now)) {
+    await closeDueRuns();
+    [allRuns, requests] = await Promise.all([
+      getSellerRuns(seller.id, today, { keepConfirmed: true }),
+      getSellerRequests(seller.id),
+    ]);
+  }
   const { toDecide, upcoming, notCollected, finished } = groupSellerRuns(allRuns, today);
 
   return (

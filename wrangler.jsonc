@@ -18,6 +18,11 @@
   "observability": {
     "enabled": true,
   },
+  // Run the Worker next to the database (Supabase kuncolim-dev, AWS Mumbai) instead of next to
+  // each visitor: a page makes several database calls, and each one is then a short local hop.
+  "placement": {
+    "region": "aws:ap-south-1",
+  },
   // Public (non-secret) values. Secrets such as SUPABASE_SECRET_KEY are set with
   // `npx wrangler secret put` or in the Cloudflare dashboard, never here.
   "vars": {

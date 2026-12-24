@@ -6,7 +6,6 @@ import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
 import { getCurrentMarket } from "@/modules/markets/queries";
-import { closeDueRuns } from "@/modules/orders/queries";
 import { STATUS_LABELS } from "@/modules/orders/receipt";
 import { formatClock, formatWindow, localDate } from "@/modules/runs/logic";
 import { getSellerRuns } from "@/modules/schedules/queries";
@@ -24,7 +23,6 @@ export default async function SellerPickupPage({ searchParams }: PageProps<"/sel
   const viewer = await requireViewer("/seller/pickup");
   const seller = await getMySeller(viewer.id);
   if (!seller) return null;
-  await closeDueRuns();
   const market = await getCurrentMarket();
   const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();

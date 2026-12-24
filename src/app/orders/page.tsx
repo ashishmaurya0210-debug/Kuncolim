@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { EmptyState } from "@/components/empty-state";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
-import { requireViewer } from "@/modules/auth/session";
+import { getSessionUserId, requireViewer } from "@/modules/auth/session";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { getMyOrders } from "@/modules/orders/queries";
 import { STATUS_LABELS } from "@/modules/orders/receipt";
@@ -14,8 +14,13 @@ export const metadata: Metadata = { title: "Your orders" };
 
 export default async function OrdersPage() {
   await connection();
-  const viewer = await requireViewer("/orders");
-  const [orders, market] = await Promise.all([getMyOrders(viewer.id), getCurrentMarket()]);
+  // Signed-in id first (no database trip), then viewer, orders and market together.
+  const userId = (await getSessionUserId()) ?? (await requireViewer("/orders")).id;
+  const [, orders, market] = await Promise.all([
+    requireViewer("/orders"),
+    getMyOrders(userId),
+    getCurrentMarket(),
+  ]);
   const tz = market?.timezone ?? DEFAULT_TIMEZONE;
   const now = new Date();
 
