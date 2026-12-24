@@ -12,7 +12,7 @@
 
 ## After Phase 5
 
-- **Closed shop takes no new cart items** (R3.4, D40): `cart_add` refuses a closed shop's products and `cart_set_quantity` refuses increases (lowering and removing still work). Cards and the dish page say _Shop closed_ instead of Add; the cart marks the shop closed and disables +. Tests: `tests/db/cart_closed_shop.sql`, `tests/e2e/closed_shop.py`.
+- **Closed shop takes no new cart items** (R3.4, D40): `cart_add` refuses a closed shop's products and `cart_set_quantity` refuses increases (lowering and removing still work). Cards and the dish page say _Shop closed_ instead of Add; the cart marks the shop closed and disables +. Migration `20261224035129_cart_closed_shop` (applied to `kuncolim-dev`). Tests: `tests/db/cart_closed_shop.sql` passes, `catalogue_rls.sql` still passes, `tests/e2e/closed_shop.py` 11/11.
 - **Later — speed pass** (agreed 24 Dec, not started): run the Worker next to the Mumbai database (`placement.region = "aws:ap-south-1"`); fetch each thing once per page and in one or two rounds instead of about five; loading screens on every page; stop the page-load "close due runs" write; cache rarely changing data only if still needed (needs a Cloudflare storage service — ask first).
 
 ## Phase 5 — what exists
