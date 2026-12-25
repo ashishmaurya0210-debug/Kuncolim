@@ -350,7 +350,7 @@ with sync_playwright() as p:
         sched = page.get_by_role("region", name="Delivery schedule").first
         sched.get_by_role("button", name="Edit").click()
         form = page.get_by_role("form", name="Edit schedule")
-        form.get_by_label("Run minimum (₹)").fill(value)
+        form.get_by_label("Minimum order total for the delivery (₹)").fill(value)
         form.get_by_role("button", name="Save schedule").click()
         dialog = page.get_by_role("alertdialog", name="Confirm schedule change")
         dialog.wait_for(timeout=15000)
@@ -364,7 +364,7 @@ with sync_playwright() as p:
     seller.wait_for_load_state("networkidle")
     check("Seller schedule lists Kirana's run", "Daily" in seller.locator("main").inner_text())
     shown = edit_minimum(seller, "1200")
-    check("Schedule edit asks before changing upcoming runs", "upcoming run" in shown)
+    check("Schedule edit asks before changing upcoming deliveries", "upcoming deliver" in shown)
     seller.goto(f"{BASE}/seller/schedule")
     settled(seller)
     check("Seller schedule shows the new minimum", "minimum ₹1,200" in seller.locator("main").inner_text())

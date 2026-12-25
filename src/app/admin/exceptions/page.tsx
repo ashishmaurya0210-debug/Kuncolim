@@ -11,7 +11,7 @@ import { getCurrentMarket } from "@/modules/markets/queries";
 import { dayLabel, formatClock, formatWindow } from "@/modules/runs/logic";
 import { CancelOrder, RequestDecision, ResetPin, ResolveNoShow } from "./exception-actions";
 
-export const metadata: Metadata = { title: "Exceptions" };
+export const metadata: Metadata = { title: "Needs action" };
 
 const REQUEST_TEXT: Record<SellerRequestView["kind"], { title: string; approve: string }> = {
   cancel_order: { title: "Cancel an order", approve: "Approve: cancel the order" },
@@ -22,19 +22,25 @@ const REQUEST_TEXT: Record<SellerRequestView["kind"], { title: string; approve: 
 function Section({
   id,
   title,
+  why,
   count,
   children,
 }: {
   id: string;
   title: string;
+  /** One plain line: what this is and what to do. */
+  why: string;
   count: number;
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="space-y-2">
-      <h2 id={id} className="font-bold">
-        {title} <span className="text-muted">({count})</span>
-      </h2>
+    <section aria-labelledby={id} className="scroll-mt-20 space-y-2">
+      <div>
+        <h2 id={id} className="font-bold">
+          {title} <span className="text-muted">({count})</span>
+        </h2>
+        <p className="text-sm text-muted">{why}</p>
+      </div>
       {count === 0 ? (
         <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-muted">
           Nothing here.
@@ -61,16 +67,35 @@ export default async function ExceptionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Exceptions</h1>
+        <h1 className="text-2xl font-bold">Needs action</h1>
         <p className="text-sm text-muted">
-          Everything that needs the Kuncolim team. Each decision needs a short note and is recorded
-          in the audit log.
+          Everything waiting for the Kuncolim team, most urgent first. Each decision needs a short
+          note and is recorded in the audit log.
         </p>
       </div>
 
       <Section
+        id="ex-locked"
+        title="Locked PINs"
+        why="A student typed a wrong PIN 5 times and may be waiting at the gate. Check who they are, then reset: they get a new PIN."
+        count={x.lockedPins.length}
+      >
+        {x.lockedPins.map((l) => (
+          <li key={l.suborderId} className={card}>
+            <p className="font-bold">{l.code}</p>
+            <p>
+              {l.failedAttempts} wrong PINs; locked at {formatClock(l.lockedAt, tz)}. Check the
+              student&rsquo;s identity before resetting.
+            </p>
+            <ResetPin suborderId={l.suborderId} />
+          </li>
+        ))}
+      </Section>
+
+      <Section
         id="ex-runs"
         title="Deliveries waiting for the shop's decision"
+        why="Ordering closed but the shop hasn't decided. Call the shop, then record what they chose."
         count={x.undecidedRuns.length}
       >
         {x.undecidedRuns.map((r) => (
@@ -104,7 +129,12 @@ export default async function ExceptionsPage() {
         ))}
       </Section>
 
-      <Section id="ex-requests" title="Seller requests" count={x.requests.length}>
+      <Section
+        id="ex-requests"
+        title="Seller requests"
+        why="A shop asks to cancel an order or a delivery, or to remove an item it can't supply."
+        count={x.requests.length}
+      >
         {x.requests.map((q) => (
           <li key={q.id} className={card}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -129,7 +159,12 @@ export default async function ExceptionsPage() {
         ))}
       </Section>
 
-      <Section id="ex-noshow" title="No-show reports to check" count={x.noShowReports.length}>
+      <Section
+        id="ex-noshow"
+        title="No-show reports to check"
+        why="A shop says a student didn't come. Check before it counts against the student."
+        count={x.noShowReports.length}
+      >
         {x.noShowReports.map((o) => (
           <li key={o.id} className={card}>
             <p className="font-bold">
@@ -146,22 +181,10 @@ export default async function ExceptionsPage() {
         ))}
       </Section>
 
-      <Section id="ex-locked" title="Locked PINs" count={x.lockedPins.length}>
-        {x.lockedPins.map((l) => (
-          <li key={l.suborderId} className={card}>
-            <p className="font-bold">{l.code}</p>
-            <p>
-              {l.failedAttempts} wrong PINs; locked at {formatClock(l.lockedAt, tz)}. Check the
-              student&rsquo;s identity before resetting.
-            </p>
-            <ResetPin suborderId={l.suborderId} />
-          </li>
-        ))}
-      </Section>
-
       <Section
         id="ex-uncollected"
-        title="Not collected and not reported after the window"
+        title="Orders not handed over"
+        why="The delivery day ended and the order was neither collected nor reported. Close it and say whose fault it was."
         count={x.uncollected.length}
       >
         {x.uncollected.map((o) => (

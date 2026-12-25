@@ -39,7 +39,11 @@ function ScheduleForm({
       dropPoints.map((p) => p.id),
   );
   const [active, setActive] = useState(schedule?.active ?? true);
-  const [confirm, setConfirm] = useState<{ runsUpdated: number; runsKept: number } | null>(null);
+  const [checked, setChecked] = useState<{
+    runsUpdated: number;
+    runsKept: number;
+    fields: string;
+  } | null>(null);
   const [message, setMessage] = useState<{ status: "error" | "success"; text: string } | null>(
     null,
   );
@@ -47,6 +51,11 @@ function ScheduleForm({
   const id = schedule?.id ?? "new";
 
   const gapOk = !cutoff || !start || minutesBetween(cutoff, start) >= gapMinutes;
+  // The "will change" check belongs to these exact values; editing anything hides it.
+  const fields = JSON.stringify([days, cutoff, start, end, minimum, points, active]);
+  const confirm = checked && checked.fields === fields ? checked : null;
+  const setConfirm = (c: { runsUpdated: number; runsKept: number } | null) =>
+    setChecked(c ? { ...c, fields } : null);
 
   function save(confirmed: boolean) {
     setMessage(null);
@@ -71,7 +80,7 @@ function ScheduleForm({
         setConfirm(null);
         onDone(
           r.runsKept > 0
-            ? `Schedule saved. ${r.runsKept} run${r.runsKept === 1 ? "" : "s"} that already ${r.runsKept === 1 ? "has" : "have"} orders keep${r.runsKept === 1 ? "s" : ""} the old times and minimum.`
+            ? `Schedule saved. ${r.runsKept} deliver${r.runsKept === 1 ? "y" : "ies"} that already ${r.runsKept === 1 ? "has" : "have"} orders keep${r.runsKept === 1 ? "s" : ""} the old times and minimum.`
             : "Schedule saved.",
         );
       }
@@ -159,7 +168,7 @@ function ScheduleForm({
 
       <div className="space-y-1 sm:max-w-56">
         <label htmlFor={`min-${id}`} className="block text-sm font-semibold">
-          Run minimum (₹)
+          Minimum order total for the delivery (₹)
         </label>
         <input
           id={`min-${id}`}
@@ -203,7 +212,7 @@ function ScheduleForm({
             onChange={(e) => setActive(e.target.checked)}
             className="size-4 accent-[var(--action)]"
           />
-          Schedule is on (untick to stop new runs)
+          Schedule is on (untick to stop new deliveries)
         </label>
       ) : null}
 
@@ -214,10 +223,10 @@ function ScheduleForm({
           className="space-y-2 rounded-xl border border-line bg-surface p-3 text-sm"
         >
           <p>
-            {confirm.runsUpdated} upcoming run{confirm.runsUpdated === 1 ? "" : "s"} without orders
-            will change.
+            {confirm.runsUpdated} upcoming deliver{confirm.runsUpdated === 1 ? "y" : "ies"} without
+            orders will change.
             {confirm.runsKept > 0
-              ? ` ${confirm.runsKept} run${confirm.runsKept === 1 ? "" : "s"} that already ${confirm.runsKept === 1 ? "has" : "have"} orders will keep the old times and minimum.`
+              ? ` ${confirm.runsKept} deliver${confirm.runsKept === 1 ? "y" : "ies"} that already ${confirm.runsKept === 1 ? "has" : "have"} orders will keep the old times and minimum.`
               : ""}
           </p>
           <div className="flex gap-2">
@@ -291,58 +300,71 @@ export function ScheduleEditor({
     const off = ids.length - names.length;
     return [
       ...names,
-      ...(off > 0 ? [`${off} switched-off point${off === 1 ? "" : "s"}`] : []),
+      ...(off > 0
+        ? [`${off} pickup point${off === 1 ? "" : "s"} switched off by the Kuncolim team`]
+        : []),
     ].join(", ");
   };
+
+  const active = schedules.filter((s) => s.active);
+  const off = schedules.filter((s) => !s.active);
+  const renderSchedule = (s: ScheduleView) => (
+    <section
+      key={s.id}
+      className="rounded-2xl border border-line bg-white p-4"
+      aria-label="Delivery schedule"
+    >
+      {open === s.id ? (
+        <ScheduleForm
+          sellerId={sellerId}
+          schedule={s}
+          dropPoints={dropPoints}
+          gapMinutes={gapMinutes}
+          onDone={close}
+        />
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="text-sm">
+            <p className="text-base font-bold">
+              {describeDays(s.days)} · {to12h(s.start)}–{to12h(s.end)}
+              {!s.active ? (
+                <span className="ml-2 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-muted">
+                  Off
+                </span>
+              ) : null}
+            </p>
+            <p className="text-muted">
+              Order by {to12h(s.cutoff)} · minimum ₹{(s.minimumPaise / 100).toLocaleString("en-IN")}
+            </p>
+            <p className="text-muted">{pointNames(s.dropPointIds)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSaved(null);
+              setOpen(s.id);
+            }}
+            className="min-h-10 rounded-lg border border-line px-3 text-sm font-semibold"
+          >
+            Edit
+          </button>
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <div className="space-y-3">
       {saved ? <FormMessage status="success" message={saved} /> : null}
-      {schedules.map((s) => (
-        <section
-          key={s.id}
-          className="rounded-2xl border border-line bg-white p-4"
-          aria-label="Delivery schedule"
-        >
-          {open === s.id ? (
-            <ScheduleForm
-              sellerId={sellerId}
-              schedule={s}
-              dropPoints={dropPoints}
-              gapMinutes={gapMinutes}
-              onDone={close}
-            />
-          ) : (
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="text-sm">
-                <p className="text-base font-bold">
-                  {describeDays(s.days)} · {to12h(s.start)}–{to12h(s.end)}
-                  {!s.active ? (
-                    <span className="ml-2 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-muted">
-                      Off
-                    </span>
-                  ) : null}
-                </p>
-                <p className="text-muted">
-                  Order by {to12h(s.cutoff)} · minimum ₹
-                  {(s.minimumPaise / 100).toLocaleString("en-IN")}
-                </p>
-                <p className="text-muted">{pointNames(s.dropPointIds)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSaved(null);
-                  setOpen(s.id);
-                }}
-                className="min-h-10 rounded-lg border border-line px-3 text-sm font-semibold"
-              >
-                Edit
-              </button>
-            </div>
-          )}
-        </section>
-      ))}
+      {active.map(renderSchedule)}
+      {off.length ? (
+        <details className="rounded-2xl border border-line bg-white">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold">
+            Switched off ({off.length})
+          </summary>
+          <div className="space-y-3 border-t border-line p-3">{off.map(renderSchedule)}</div>
+        </details>
+      ) : null}
 
       {open === "new" ? (
         <section

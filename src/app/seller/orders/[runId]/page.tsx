@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { z } from "zod";
 import { DecisionPanel } from "@/components/fulfilment/decision-panel";
-import { runStatusLabel } from "@/components/schedule/run-list";
+import { NO_POINT_NAME, pointNames, runStatusLabel } from "@/components/schedule/run-list";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
@@ -90,7 +90,7 @@ export default async function SellerRunPage({ params }: PageProps<"/seller/order
         </h1>
         <p className="text-sm text-muted">
           {earlierDay ? historySummary(run).outcome : runStatusLabel(run, now, tz)} ·{" "}
-          {run.dropPointNames.join(", ")}
+          {pointNames(run.dropPointNames)}
         </p>
       </div>
 
@@ -133,9 +133,12 @@ export default async function SellerRunPage({ params }: PageProps<"/seller/order
       {open.length ? (
         <>
           <section aria-labelledby="picking" className="rounded-2xl border border-line bg-white">
-            <h2 id="picking" className="border-b border-line px-4 py-3 font-bold">
-              1. Pick these items
-            </h2>
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="picking" className="font-bold">
+                1. Pick these items
+              </h2>
+              <p className="text-sm text-muted">The total of each item across all the orders.</p>
+            </div>
             <ul className="divide-y divide-line text-sm">
               {picking.map((p) => (
                 <li key={`${p.label}-${p.detail}`} className="flex justify-between gap-3 px-4 py-2">
@@ -150,13 +153,18 @@ export default async function SellerRunPage({ params }: PageProps<"/seller/order
           </section>
 
           <section aria-labelledby="packing" className="space-y-3">
-            <h2 id="packing" className="font-bold">
-              2. Pack one bag per order
-            </h2>
+            <div>
+              <h2 id="packing" className="font-bold">
+                2. Pack one bag per order
+              </h2>
+              <p className="text-sm text-muted">
+                Grouped by pickup point. Mark each bag with its order code; never write the PIN.
+              </p>
+            </div>
             {groups.map((g) => (
               <div key={g.dropPointName} className="rounded-2xl border border-line bg-white">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-                  <h3 className="font-bold">{g.dropPointName}</h3>
+                  <h3 className="font-bold">{g.dropPointName || NO_POINT_NAME}</h3>
                   <span className="text-sm">
                     {g.orders.length} bag{g.orders.length === 1 ? "" : "s"} · cash{" "}
                     {formatPaise(g.codPaise)}

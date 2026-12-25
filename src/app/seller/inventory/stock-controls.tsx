@@ -129,6 +129,11 @@ export function QuantityEditor({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        // A blank box is not zero: ask for a number instead of emptying the shelf.
+        if (value.trim() === "") {
+          setMessage("Enter how many are in the shop");
+          return;
+        }
         const n = Number(value);
         if (!Number.isInteger(n) || n < minimum) {
           setMessage(

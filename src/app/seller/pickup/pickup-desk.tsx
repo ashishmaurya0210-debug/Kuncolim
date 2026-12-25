@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { formatPaise } from "@/lib/money";
 import {
   markArrivedAction,
@@ -76,17 +76,27 @@ export function PickupDesk({ timeZone }: { timeZone: string }) {
   const [result, setResult] = useState<PickupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Each check gets a number; a reply for an older code or PIN is ignored.
+  const latest = useRef(0);
+
+  function forget() {
+    latest.current += 1;
+    setResult(null);
+    setError(null);
+  }
 
   function reset() {
+    forget();
     setCode("KN");
     setPin("");
-    setResult(null);
   }
 
   function check() {
+    const mine = ++latest.current;
     start(async () => {
       setError(null);
       const r = await pickupAction({ code, pin, complete: false });
+      if (mine !== latest.current) return;
       if ("ok" in r) setError(r.message);
       else setResult(r);
     });
@@ -94,9 +104,11 @@ export function PickupDesk({ timeZone }: { timeZone: string }) {
 
   function handOver() {
     if (!result || result.status !== "ok") return;
+    const mine = ++latest.current;
     start(async () => {
       setError(null);
       const r = await pickupAction({ code, pin, codPaise: result.codDuePaise, complete: true });
+      if (mine !== latest.current) return;
       if ("ok" in r) setError(r.message);
       else {
         setResult(r);
@@ -150,7 +162,9 @@ export function PickupDesk({ timeZone }: { timeZone: string }) {
                   .replace(/[^A-Z0-9-]/g, "")
                   .slice(0, 16),
               );
-              setResult(null);
+              // A new order code needs that student's PIN, never the previous one.
+              setPin("");
+              forget();
             }}
             autoCapitalize="characters"
             autoComplete="off"
@@ -166,8 +180,9 @@ export function PickupDesk({ timeZone }: { timeZone: string }) {
             value={pin}
             onChange={(e) => {
               setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
-              setResult(null);
+              forget();
             }}
+            type="password"
             inputMode="numeric"
             autoComplete="off"
             className="block min-h-12 w-32 rounded-xl border border-line px-3 text-center font-mono text-xl tracking-[0.3em]"

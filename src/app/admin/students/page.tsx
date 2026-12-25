@@ -10,7 +10,7 @@ import { dayLabel, formatClock } from "@/modules/runs/logic";
 export const metadata: Metadata = { title: "Student records" };
 
 const COLUMNS = [
-  ["suborders", "Parts ordered"],
+  ["suborders", "Orders (one per shop)"],
   ["collectedOriginal", "Collected in original slot"],
   ["collectedAfterReschedule", "Collected after reschedule"],
   ["reschedules", "Rescheduled"],
@@ -70,45 +70,98 @@ export default async function StudentRecordsPage({ searchParams }: PageProps<"/a
           No orders from students yet.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="min-w-full text-sm">
-            <thead className="bg-surface text-left">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  Student
-                </th>
-                {COLUMNS.map(([, label]) => (
-                  <th key={label} scope="col" className="px-3 py-2 text-right font-semibold">
-                    {label}
-                  </th>
-                ))}
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  Last order
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((r) => (
-                <tr key={r.studentId}>
-                  <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-normal">
-                    <span className="font-semibold">{r.fullName ?? r.email.split("@")[0]}</span>
-                    <span className="block text-xs text-muted">{r.email}</span>
-                  </th>
-                  {COLUMNS.map(([key]) => (
-                    <td key={key} className="px-3 py-2 text-right tabular-nums">
-                      {r[key]}
-                    </td>
-                  ))}
-                  <td className="whitespace-nowrap px-3 py-2 text-muted">
+        <>
+          {/* Phones: one card per student, key numbers first, everything else on tap. */}
+          <ul className="space-y-2 md:hidden">
+            {rows.map((r) => {
+              const cancelled =
+                r.cancelFree +
+                r.cancelLate +
+                r.cancelAfterOrderBy +
+                r.cancelNoReschedule +
+                r.cancelAfterReschedule;
+              return (
+                <li
+                  key={r.studentId}
+                  className="rounded-2xl border border-line bg-white p-4 text-sm"
+                >
+                  <p className="font-semibold">{r.fullName ?? r.email.split("@")[0]}</p>
+                  <p className="text-xs text-muted">
+                    {r.email}
                     {r.lastOrderAt
-                      ? `${dayLabel(r.lastOrderAt, now, tz) || "Today"} ${formatClock(r.lastOrderAt, tz)}`
+                      ? ` · last order ${dayLabel(r.lastOrderAt, now, tz) || "today"} ${formatClock(r.lastOrderAt, tz)}`
                       : ""}
-                  </td>
+                  </p>
+                  <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+                    {[
+                      ["Orders", r.suborders],
+                      ["Collected", r.collectedOriginal + r.collectedAfterReschedule],
+                      ["Cancelled", cancelled],
+                      ["No-shows", r.noShows],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-xl bg-surface px-1 py-2">
+                        <dd className="text-lg font-bold tabular-nums">{value}</dd>
+                        <dt className="text-xs text-muted">{label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer font-semibold text-action">
+                      All numbers
+                    </summary>
+                    <dl className="mt-1 divide-y divide-line">
+                      {COLUMNS.map(([key, label]) => (
+                        <div key={key} className="flex justify-between gap-3 py-1">
+                          <dt className="text-muted">{label}</dt>
+                          <dd className="tabular-nums">{r[key]}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white md:block">
+            <table className="min-w-full text-sm">
+              <thead className="bg-surface text-left">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Student
+                  </th>
+                  {COLUMNS.map(([, label]) => (
+                    <th key={label} scope="col" className="px-3 py-2 text-right font-semibold">
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Last order
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.studentId}>
+                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-normal">
+                      <span className="font-semibold">{r.fullName ?? r.email.split("@")[0]}</span>
+                      <span className="block text-xs text-muted">{r.email}</span>
+                    </th>
+                    {COLUMNS.map(([key]) => (
+                      <td key={key} className="px-3 py-2 text-right tabular-nums">
+                        {r[key]}
+                      </td>
+                    ))}
+                    <td className="whitespace-nowrap px-3 py-2 text-muted">
+                      {r.lastOrderAt
+                        ? `${dayLabel(r.lastOrderAt, now, tz) || "Today"} ${formatClock(r.lastOrderAt, tz)}`
+                        : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

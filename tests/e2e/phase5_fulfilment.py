@@ -247,7 +247,7 @@ def add_test_schedule(page, slug, minimum, day, cutoff, start, end):
     form.get_by_label("Order by").fill(f"{cutoff:%H:%M}")
     form.get_by_label("Delivery from").fill(f"{start:%H:%M}")
     form.get_by_label("Delivery until").fill(f"{end:%H:%M}")
-    form.get_by_label("Run minimum (₹)").fill(minimum)
+    form.get_by_label("Minimum order total for the delivery (₹)").fill(minimum)
     for box in form.get_by_role("group", name="Pickup points").get_by_role("checkbox").all():
         label = box.evaluate("b => b.closest('label').textContent.trim()")
         box.check() if label == GATE else box.uncheck()
@@ -265,7 +265,7 @@ def switch_off_test_schedule(page, slug, minimum, cutoff):
         return False
     sec.first.get_by_role("button", name="Edit").click()
     form = page.get_by_role("form", name="Edit schedule")
-    form.get_by_label("Schedule is on (untick to stop new runs)").uncheck()
+    form.get_by_label("Schedule is on (untick to stop new deliveries)").uncheck()
     return save_schedule_form(page, form, "Save schedule")
 
 

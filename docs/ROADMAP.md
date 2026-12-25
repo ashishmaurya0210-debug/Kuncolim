@@ -379,6 +379,10 @@ Build order: **Part A** (8.1–8.4 and 8.6, food payment), then **Part B** (8.5,
 - Optional: `NEXT_PUBLIC_SUPPORT_EMAIL`; fix the Cloudflare preview-build setting.
 - Only **Kirana Store** has a seller account. The other six shops (Fresh Basket, Paper Point, Daily Care, Crust & Co., Zaika Kitchen, Bun Street) have none, so nobody can decide their deliveries except an admin (Exceptions).
 
+**Dashboard update (25 Dec, trial)**
+
+- The plainer seller and admin dashboards are a trial. The owner gives the final dashboard plan on 26 Dec; the original stays on branch `dashboard-original` and `docs/DASHBOARD_ORIGINAL.md` says how to go back.
+
 **Questions still open from Phase 5**
 
 - Should Deliver anyway / Confirm and pack still be allowed after the delivery time? (Suggested: only Move.)

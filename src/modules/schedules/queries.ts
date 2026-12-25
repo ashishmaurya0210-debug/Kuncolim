@@ -161,6 +161,61 @@ export async function getSellerRuns(
   return ((data ?? []) as Row[]).map(toRun);
 }
 
+/** One delivery of any shop, for the admin's Today page. */
+export type DayDelivery = {
+  id: string;
+  sellerName: string;
+  sellerSlug: string;
+  status: string;
+  decision: string | null;
+  cutoffAt: Date;
+  deliveryStartAt: Date;
+  deliveryEndAt: Date;
+  minimumPaise: number;
+  totalPaise: number;
+  liveOrders: number;
+  collected: number;
+  dropPointNames: string[];
+};
+
+/** Every shop's deliveries on one day (admins: their market), soonest first. */
+export async function getDeliveriesForDay(marketId: string, date: string): Promise<DayDelivery[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("delivery_runs")
+    .select(
+      "id, status, decision, cutoff_at, delivery_start_at, delivery_end_at, min_value_paise, confirmed_value_paise, total_at_cutoff_paise, sellers(name, slug), run_drop_points(drop_points(name, sort_order)), suborders(status)",
+    )
+    .eq("market_id", marketId)
+    .eq("run_date", date)
+    .order("delivery_start_at");
+  if (error) throw error;
+  return ((data ?? []) as unknown as Row[]).map((r) => {
+    const seller = (Array.isArray(r.sellers) ? r.sellers[0] : r.sellers) as Row | null;
+    const orders = ((r.suborders as Row[]) ?? []).map((s) => String(s.status));
+    const points = ((r.run_drop_points as Row[]) ?? [])
+      .map((x) => (Array.isArray(x.drop_points) ? x.drop_points[0] : x.drop_points) as Row | null)
+      .filter((p): p is Row => Boolean(p?.name))
+      .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+      .map((p) => String(p.name));
+    return {
+      id: String(r.id),
+      sellerName: String(seller?.name ?? "Shop"),
+      sellerSlug: String(seller?.slug ?? ""),
+      status: String(r.status),
+      decision: (r.decision as string) ?? null,
+      cutoffAt: new Date(r.cutoff_at as string),
+      deliveryStartAt: new Date(r.delivery_start_at as string),
+      deliveryEndAt: new Date(r.delivery_end_at as string),
+      minimumPaise: Number(r.min_value_paise),
+      totalPaise: Number(r.total_at_cutoff_paise ?? r.confirmed_value_paise ?? 0),
+      liveOrders: orders.filter((s) => ["confirmed", "approved", "ready"].includes(s)).length,
+      collected: orders.filter((s) => s === "collected").length,
+      dropPointNames: points,
+    };
+  });
+}
+
 // Only deliveries that had at least one order.
 const RUN_WITH_ORDERS_COLUMNS = RUN_COLUMNS.replace(
   `suborders(${SUBORDER_COLUMNS})`,

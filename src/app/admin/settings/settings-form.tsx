@@ -3,7 +3,11 @@
 import { useState, useTransition } from "react";
 import { FormMessage } from "@/components/form";
 import { saveMarketSettingsAction } from "@/modules/fulfilment/actions";
-import { MARKET_SETTING_FIELDS, type MarketSettings } from "@/modules/fulfilment/logic";
+import {
+  MARKET_SETTING_FIELDS,
+  type MarketSettings,
+  SETTING_GROUPS,
+} from "@/modules/fulfilment/logic";
 
 const inputClass =
   "block min-h-11 w-full rounded-xl border bg-white px-3 text-base outline-none focus:ring-2 focus:ring-action";
@@ -35,25 +39,32 @@ export function DeliverySettingsForm({ settings }: { settings: MarketSettings })
       }}
       className="max-w-xl space-y-4 rounded-2xl border border-line bg-white p-4"
     >
-      {MARKET_SETTING_FIELDS.map((f) => (
-        <div key={f.key} className="space-y-1">
-          <label htmlFor={`s-${f.key}`} className="block text-sm font-semibold">
-            {f.label}
-          </label>
-          <input
-            id={`s-${f.key}`}
-            inputMode="numeric"
-            value={values[f.key] ?? ""}
-            aria-invalid={message?.field === f.key ? true : undefined}
-            onChange={(e) =>
-              setValues({ ...values, [f.key]: e.target.value.replace(/\D/g, "").slice(0, 3) })
-            }
-            className={inputClass + (message?.field === f.key ? " border-danger" : " border-line")}
-          />
-          <p className="text-xs text-muted">
-            {f.hint} Allowed: {f.min}–{f.max}.
-          </p>
-        </div>
+      {SETTING_GROUPS.map((group) => (
+        <fieldset key={group} className="space-y-4">
+          <legend className="text-base font-bold">{group}</legend>
+          {MARKET_SETTING_FIELDS.filter((f) => f.group === group).map((f) => (
+            <div key={f.key} className="space-y-1">
+              <label htmlFor={`s-${f.key}`} className="block text-sm font-semibold">
+                {f.label}
+              </label>
+              <input
+                id={`s-${f.key}`}
+                inputMode="numeric"
+                value={values[f.key] ?? ""}
+                aria-invalid={message?.field === f.key ? true : undefined}
+                onChange={(e) =>
+                  setValues({ ...values, [f.key]: e.target.value.replace(/\D/g, "").slice(0, 3) })
+                }
+                className={
+                  inputClass + (message?.field === f.key ? " border-danger" : " border-line")
+                }
+              />
+              <p className="text-xs text-muted">
+                {f.hint} Allowed: {f.min}–{f.max}.
+              </p>
+            </div>
+          ))}
+        </fieldset>
       ))}
       <button
         type="submit"

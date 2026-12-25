@@ -37,7 +37,8 @@ export default async function AdminSchedulesPage({ searchParams }: PageProps<"/a
       <div>
         <h1 className="text-2xl font-bold">Delivery schedules</h1>
         <p className="text-sm text-muted">
-          Edit any shop&rsquo;s runs. Changes are recorded in the audit log.
+          Any shop&rsquo;s delivery times, minimums and pickup points. Changes are recorded in the
+          audit log.
         </p>
       </div>
       <nav aria-label="Shops" className="flex gap-2 overflow-x-auto pb-1">
@@ -64,7 +65,7 @@ export default async function AdminSchedulesPage({ searchParams }: PageProps<"/a
             dropPoints={dropPoints}
             gapMinutes={settings.minCutoffGapMinutes}
           />
-          <h2 className="pt-2 text-lg font-bold">Runs and orders</h2>
+          <h2 className="pt-2 text-lg font-bold">Deliveries and orders</h2>
           <RunList runs={runs} timeZone={tz} showOrders />
         </>
       ) : (
