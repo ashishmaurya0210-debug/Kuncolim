@@ -39,6 +39,8 @@ A mobile-first marketplace for NIT Goa students, selling from shops in Cuncolim 
 | 8      | Final check                     | Planned                                      | —              | —         | Report of passed / failed / unverified for all 21 tests            |
 | Launch | Real launch with students       | Owner steps (§11)                            | —              | —         | §11 checklist complete                                             |
 
+**Everything still to build, as one checklist: §13.**
+
 ## 4. Where it runs
 
 | Part                                      | Where                                                                                                                                 |
@@ -316,11 +318,19 @@ Build order: **Part A** (8.1–8.4 and 8.6, food payment), then **Part B** (8.5,
 ## 9. Phase 7 — admin, policy and ads
 
 - **Shop assignments**: the admin chooses which shop serves each department.
+- **Roles**: the admin changes a person's role, with a reason, audited. (Today the admin can only invite.)
+- **Pilot dates**: the admin sets the launch time and the date until which Mart stays cash-only.
+- **Audit history**: the admin sees every recorded change — who, what, when and why. (Changes are recorded today, but there is no screen.)
 - **Policy versions**: the exact terms (advance, cancellation) saved with each order.
 - **Student record**: order outcomes (observation only in the pilot: no score, no limits).
 - **Messages to students**: order confirmed, stock change, delivery decision, time change, seller arrived, cancellation, refund.
-- **Complaints** from students and sellers, linked to the order and its payments; a seller can report a money mismatch.
+- **Order status timeline** on the student's order page: placed → accepted by the shop → ready at the pickup point → collected (or cancelled, with the refund status).
+- **Complaints**: students **Report a problem** from the order page; sellers report a money mismatch; the admin sees each complaint with the order's payment history and records the outcome.
 - **Ad campaigns**: closing an ad collapses its space; a profile setting brings ads back.
+- Proposed for Phase 7 as well (not yet in any phase):
+  - a seller editor for dish sizes and extras (today they are seeded);
+  - admin pictures for categories, departments and shops;
+  - admin editing of any shop's items and stock (everything a seller can set, an admin can set — D24).
 - Brief tests **04** (Mart stays cash-only until the set date; earlier orders keep their terms), **11** (no one can read or change another student's, shop's or market's orders; no PINs or keys in seller responses or logs), **18** (ads).
 - Done when an admin can run a full day without SQL.
 
@@ -377,8 +387,64 @@ Build order: **Part A** (8.1–8.4 and 8.6, food payment), then **Part B** (8.5,
 
 **Known gaps**
 
-- No seller editor for sizes and extras (they are seeded).
-- No admin screens for category, department or shop pictures.
+- No seller editor for sizes and extras (they are seeded) — proposed for Phase 7.
+- No admin screens for category, department or shop pictures — proposed for Phase 7.
 - An earlier day's delivery page still shows the packing steps (only "Ask to cancel" matters there).
 - Students aren't messaged when a shop moves an order or removes an item; it shows on the order page (messages are Phase 7).
 - Catalogue data isn't cached across requests (would need a Cloudflare storage service — ask first).
+
+## 13. Everything still to build (checklist)
+
+Ticked as each part is merged. Phases go in order, and the owner approves every pull request.
+
+**Phase 6 — money (practice payments)** (§8)
+
+- [ ] Food advance at checkout and the practice payment page
+- [ ] 15-minute payment hold, retry, automatic refund of a late payment
+- [ ] A cart with food is placed together, after the payment
+- [ ] 7-minute countdown and free cancel with refund
+- [ ] Advance sent to the restaurant at 7 minutes; taken back when the shop cancels later; admin recovery when a take-back fails
+- [ ] Money records: accounts lines, verified payment messages, retry work list, every-minute jobs
+- [ ] Restaurant screens: "paid online" and "collect in cash" per order; money in History
+- [ ] Admin: Money page, money items in Exceptions, food settings
+- [ ] Coupons: admin page, code at checkout, split across shops, limits and budget
+- [ ] Remove the two old Phase 4 database functions
+- [ ] Brief tests 02, 05, 06, 09, 10, 12, 19
+
+**Phase 7 — admin, policy and ads** (§9)
+
+- [ ] Shop assignments screen
+- [ ] Roles screen
+- [ ] Pilot dates screen
+- [ ] Audit history screen
+- [ ] Policy versions
+- [ ] Student record of order outcomes
+- [ ] Messages to students
+- [ ] Order status timeline for students
+- [ ] Complaints: student "Report a problem", seller money mismatch, admin handling
+- [ ] Ad campaigns: close, collapse, restore from the profile
+- [ ] Proposed: sizes and extras editor; admin pictures; admin editing of any shop's items and stock
+- [ ] Brief tests 04, 11, 18; an admin runs a full day without SQL
+
+**Phase 8 — final check** (§10)
+
+- [ ] All 21 brief tests together
+- [ ] Permission tests for every role
+- [ ] Full check in the Cloudflare runtime
+- [ ] Seller and admin guides
+- [ ] Final report: passed / failed / not verified
+
+**Before launch** (§11)
+
+- [ ] Owner: college permission, shop agreements and FSSAI, Razorpay onboarding, legal review, open decisions
+- [ ] Production Supabase project, production build settings, custom domain, Brevo domain sender, leaked-password protection
+- [ ] A seller account for every real shop; no demo data
+- [ ] Live payments, only after approval (test mode first)
+- [ ] Launch-day checks
+
+**After the pilot** (not planned yet)
+
+- Mart online advance based on the student's record (P-NONFOOD)
+- More markets and cities
+- How Kuncolim earns (P-REV)
+- Caching catalogue data if traffic grows
