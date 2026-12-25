@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { type DecisionPreview, decideRunAction } from "@/modules/fulfilment/actions";
 import {
   type Decision,
+  DECISION_HELP,
   DECISION_LABELS,
   decisionText,
   moveBlockedText,
@@ -90,6 +91,15 @@ export function DecisionPanel({
           </button>
         ))}
       </div>
+      {!confirming ? (
+        <ul className="space-y-0.5 text-xs text-muted">
+          {choices.map((d) => (
+            <li key={d}>
+              <span className="font-semibold">{DECISION_LABELS[d]}:</span> {DECISION_HELP[d]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {confirming ? (
         <div className="space-y-2 rounded-xl border border-line bg-surface p-3 text-sm">
@@ -109,7 +119,7 @@ export function DecisionPanel({
               ) : (
                 <p className="font-semibold text-danger">{moveBlockedText(preview.blocked)}</p>
               )
-            ) : (
+            ) : message ? null : (
               <p className="text-muted">Checking the next deliveries…</p>
             )
           ) : null}
@@ -129,8 +139,8 @@ export function DecisionPanel({
             </div>
           ) : null}
 
-          {confirming !== "move" || preview?.available ? (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
+            {confirming !== "move" || preview?.available ? (
               <button
                 type="button"
                 disabled={pending || (asAdmin && note.trim().length < 5)}
@@ -139,15 +149,19 @@ export function DecisionPanel({
               >
                 {pending ? "Saving…" : `Yes, ${DECISION_LABELS[confirming].toLowerCase()}`}
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(null)}
-                className="min-h-10 rounded-lg border border-line bg-white px-3 font-semibold"
-              >
-                Back
-              </button>
-            </div>
-          ) : null}
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(null);
+                setPreview(null);
+                setMessage(null);
+              }}
+              className="min-h-10 rounded-lg border border-line bg-white px-3 font-semibold"
+            >
+              Back
+            </button>
+          </div>
         </div>
       ) : null}
 

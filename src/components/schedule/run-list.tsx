@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { formatPaise } from "@/lib/money";
-import { carriedOverLabel, newestFirst } from "@/modules/fulfilment/logic";
+import {
+  carriedOverLabel,
+  fallbackText,
+  minimumGap,
+  newestFirst,
+} from "@/modules/fulfilment/logic";
 import type { SuborderView } from "@/modules/orders/queries";
 import { STATUS_LABELS } from "@/modules/orders/receipt";
 import { dayLabel, formatClock, formatWindow } from "@/modules/runs/logic";
 import type { SellerRunView } from "@/modules/schedules/queries";
 
 const OPEN = new Set(["confirmed", "approved", "ready"]);
+
+/** A switched-off pickup point's name isn't readable by shops; say so instead of a blank. */
+export const NO_POINT_NAME = "Pickup point switched off";
+export const pointNames = (names: readonly string[]) =>
+  names.length ? names.join(", ") : NO_POINT_NAME;
 
 function OrderRow({ s, earlierDay }: { s: SuborderView; earlierDay?: boolean }) {
   const carried = carriedOverLabel(s.carriedOver);
@@ -29,10 +39,7 @@ function OrderRow({ s, earlierDay }: { s: SuborderView; earlierDay?: boolean }) 
         </span>
       </div>
       <p className="text-muted">
-        {s.dropPointName} ·{" "}
-        {s.fallback === "move"
-          ? "agreed to move if the minimum is missed"
-          : "cancel if the minimum is missed"}
+        {s.dropPointName || NO_POINT_NAME} · {fallbackText(s.fallback)}
       </p>
       {carried && OPEN.has(s.status) && !missed ? (
         <p className="font-semibold text-amber-700">{carried}</p>
@@ -43,6 +50,9 @@ function OrderRow({ s, earlierDay }: { s: SuborderView; earlierDay?: boolean }) 
             <span>
               {i.quantity} × {i.name}
               {i.packSize ? <span className="text-muted"> · {i.packSize}</span> : null}
+              {i.options.length ? (
+                <span className="font-semibold"> · {i.options.join(", ")}</span>
+              ) : null}
             </span>
             <span>{formatPaise(i.lineTotalPaise)}</span>
           </li>
@@ -85,11 +95,11 @@ export function runStatusLabel(r: SellerRunView, now: Date, timeZone: string): s
         ? `Taking orders until ${formatClock(r.cutoffAt, timeZone)}`
         : "Closing for orders";
     case "awaiting_decision":
-      return "Order-by time passed — decision needed";
+      return "Ordering closed — waiting for your decision";
     case "confirmed":
       return r.decision === "deliver_anyway"
-        ? "Delivering (below minimum)"
-        : "Confirmed — pack and deliver";
+        ? "Accepted below the minimum — pack and deliver"
+        : "Accepted — pack and deliver";
     case "moved":
       return "Moved — orders went to a later delivery or were cancelled";
     case "completed":
@@ -136,6 +146,7 @@ export function RunList({
           : 100;
         const open = r.status === "open" && r.cutoffAt.getTime() > now.getTime();
         const cod = live.reduce((sum, s) => sum + s.codPaise, 0);
+        const gap = minimumGap(shown, r.minimumPaise);
         return (
           <li
             key={r.id}
@@ -161,12 +172,24 @@ export function RunList({
                   {runStatusLabel(r, now, timeZone)}
                 </span>
               </div>
-              <p className="text-sm text-muted">{r.dropPointNames.join(", ")}</p>
+              <p className="text-sm text-muted">{pointNames(r.dropPointNames)}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>
-                  {live.length} open order{live.length === 1 ? "" : "s"} · {formatPaise(shown)} of{" "}
-                  {formatPaise(r.minimumPaise)}
+                  {live.length
+                    ? `${live.length} order${live.length === 1 ? "" : "s"}`
+                    : open
+                      ? "No orders yet"
+                      : "No open orders"}{" "}
+                  · {formatPaise(shown)} of your {formatPaise(r.minimumPaise)} minimum
                   {r.totalAtCutoffPaise != null ? " at the order-by time" : ""}
+                  {gap.reached ? (
+                    " · reached"
+                  ) : (
+                    <span className="font-semibold">
+                      {" "}
+                      · {formatPaise(gap.gapPaise)} {open ? "to go" : "short"}
+                    </span>
+                  )}
                 </span>
                 {showOrders && live.length ? (
                   <span className="font-semibold">Cash due {formatPaise(cod)}</span>
@@ -182,7 +205,7 @@ export function RunList({
               >
                 <div className="h-full rounded-full bg-progress" style={{ width: `${pct}%` }} />
               </div>
-              {linkPrefix && r.suborders.length ? (
+              {linkPrefix && live.length ? (
                 <Link
                   href={`${linkPrefix}${r.id}`}
                   className="inline-flex min-h-11 items-center text-sm font-semibold text-action"

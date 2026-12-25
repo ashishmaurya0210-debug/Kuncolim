@@ -32,8 +32,8 @@ export default async function SellerSchedulePage() {
         <div>
           <h1 className="text-xl font-bold">Delivery schedule</h1>
           <p className="text-sm text-muted">
-            Campus orders are combined into runs on these days. Students can book up to{" "}
-            {settings.bookingDays} day{settings.bookingDays === 1 ? "" : "s"} ahead. Runs that
+            When you deliver to campus. Students order until the order-by time and can book up to{" "}
+            {settings.bookingDays} day{settings.bookingDays === 1 ? "" : "s"} ahead. Deliveries that
             already have orders keep their times when you edit.
           </p>
         </div>
@@ -45,7 +45,7 @@ export default async function SellerSchedulePage() {
         />
       </section>
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Upcoming runs</h2>
+        <h2 className="text-lg font-bold">Upcoming deliveries</h2>
         <RunList runs={runs} timeZone={tz} showOrders={false} />
       </section>
     </div>

@@ -106,8 +106,8 @@ with sync_playwright() as p:
     ctx = browser.new_context(**phone)
     page = ctx.new_page()
     login(page, "admin@kuncolim.test", "/admin")
-    check("admin opens admin workspace (Overview)",
-          page.url.rstrip("/").endswith("/admin") and visible(page.get_by_role("heading", name="Overview")))
+    check("admin opens admin workspace (Today)",
+          page.url.rstrip("/").endswith("/admin") and visible(page.get_by_role("heading", name="Today", exact=True)))
     page.goto(f"{BASE}/food")
     page.screenshot(path=f"{SHOTS}/phase2-food-signed-in.png")
     ctx.close()

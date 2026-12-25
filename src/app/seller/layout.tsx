@@ -34,9 +34,10 @@ export default async function SellerLayout({ children }: LayoutProps<"/seller">)
               : `Mart · ${seller.department ?? "No department"}`}
           </p>
         </div>
-        <ShopOpenToggle open={seller.isOpen} />
+        {/* Remounts when the saved value changes elsewhere (another phone, an admin). */}
+        <ShopOpenToggle key={String(seller.isOpen)} open={seller.isOpen} />
       </div>
-      <SellerNav />
+      <SellerNav stockLabel={seller.kind === "restaurant" ? "Menu" : "Stock"} />
       {children}
     </div>
   );

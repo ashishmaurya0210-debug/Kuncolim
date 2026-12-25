@@ -132,6 +132,29 @@ export const DECISION_LABELS: Record<Decision, string> = {
   move: "Move",
 };
 
+/** One plain line under each decision button (sellers and admins see the same words). */
+export const DECISION_HELP: Record<Decision, string> = {
+  pack: "Accept the orders and pack them for this delivery.",
+  deliver_anyway: "Deliver even though the total is below the minimum.",
+  move: "Students who agreed go to the next delivery; the others are cancelled, with no penalty for anyone.",
+};
+
+/** How far a delivery is from its minimum: shown as "₹130 to go" (open) or "₹130 short" (closed). */
+export function minimumGap(
+  totalPaise: number,
+  minimumPaise: number,
+): { reached: boolean; gapPaise: number } {
+  const gap = Math.max(0, minimumPaise - totalPaise);
+  return { reached: gap === 0, gapPaise: gap };
+}
+
+/** The student's choice for a missed minimum, in plain words (R8.3). */
+export function fallbackText(fallback: "move" | "cancel" | string | null): string {
+  return fallback === "move"
+    ? "If the minimum isn’t reached: move to your next delivery"
+    : "If the minimum isn’t reached: cancel";
+}
+
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
 /** What a decision will do, shown before the shop (or an admin) confirms it. */
@@ -352,6 +375,7 @@ export function wholeNumberInRange(value: string, min: number, max: number): num
 export const MARKET_SETTING_FIELDS = [
   {
     key: "booking_days",
+    group: "Ordering",
     label: "Booking window (days after today)",
     hint: "0 = today only. Students can pick any open delivery in this window.",
     min: 0,
@@ -359,6 +383,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "min_cutoff_gap_minutes",
+    group: "Ordering",
     label: "Minimum gap between order-by and delivery (minutes)",
     hint: "Applies when a schedule is next saved.",
     min: 0,
@@ -366,6 +391,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "late_cancel_window_minutes",
+    group: "Cancelling",
     label: "Free cancellation ends this many minutes before the order-by time",
     hint: "From then until the order-by time, a cancellation is recorded as late. Existing orders keep their deadline.",
     min: 0,
@@ -373,6 +399,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "mistake_window_minutes",
+    group: "Cancelling",
     label: "Minutes after ordering that are always free to cancel",
     hint: "Protects quick mistakes when ordering close to the order-by time.",
     min: 0,
@@ -380,6 +407,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "perishable_max_days",
+    group: "Moving and rescheduling",
     label: "Perishable orders can be rescheduled up to (days later)",
     hint: "1 = next day’s delivery at the latest.",
     min: 0,
@@ -387,6 +415,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "pickup_pin_max_attempts",
+    group: "Pickup",
     label: "Wrong PIN tries before an order locks",
     hint: "An admin resets a locked order from Exceptions.",
     min: 3,
@@ -394,6 +423,7 @@ export const MARKET_SETTING_FIELDS = [
   },
   {
     key: "max_rollovers",
+    group: "Moving and rescheduling",
     label: "Times a shop may move one order to a later delivery",
     hint: "0 = Move cancels every order without fault.",
     min: 0,
@@ -402,6 +432,14 @@ export const MARKET_SETTING_FIELDS = [
 ] as const;
 
 export type MarketSettingKey = (typeof MARKET_SETTING_FIELDS)[number]["key"];
+
+/** Settings in the order the page shows them, under plain headings. */
+export const SETTING_GROUPS = [
+  "Ordering",
+  "Cancelling",
+  "Moving and rescheduling",
+  "Pickup",
+] as const;
 export type MarketSettings = Record<MarketSettingKey, number>;
 
 const LIVE_ORDER = new Set(["confirmed", "approved", "ready"]);

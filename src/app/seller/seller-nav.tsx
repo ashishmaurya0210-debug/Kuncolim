@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const items = [
-  { href: "/seller/orders", label: "Orders" },
-  { href: "/seller/pickup", label: "Pickup" },
-  { href: "/seller/schedule", label: "Schedule" },
-  { href: "/seller/inventory", label: "Inventory" },
-];
-
-export function SellerNav() {
+/** Tabs. The items tab is "Stock" for Mart shops and "Menu" for restaurants. */
+export function SellerNav({ stockLabel }: { stockLabel: string }) {
   const pathname = usePathname();
+  const items = [
+    { href: "/seller/orders", label: "Orders" },
+    { href: "/seller/pickup", label: "Pickup" },
+    { href: "/seller/schedule", label: "Schedule" },
+    { href: "/seller/inventory", label: stockLabel },
+  ];
   return (
     <nav aria-label="Seller sections" className="flex gap-2 overflow-x-auto">
       {items.map((i) => {

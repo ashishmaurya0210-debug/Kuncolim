@@ -142,7 +142,7 @@ export function ResolveNoShow({ suborderId }: { suborderId: string }) {
       id={suborderId}
       prompt="How did you check?"
       placeholder="e.g. Arrival time matches; student didn’t answer calls"
-      flagLabel="The shop was late or absent (record a seller failure)"
+      flagLabel="The shop was late or absent (counts against the shop)"
       choices={[
         {
           label: "Confirm no-show",
@@ -151,7 +151,7 @@ export function ResolveNoShow({ suborderId }: { suborderId: string }) {
             resolveNoShowAction({ suborderId, verdict: "confirmed", note, sellerFailure: flag }),
         },
         {
-          label: "Reject (no fault)",
+          label: "Reject (not the student\u2019s fault)",
           tone: "plain",
           run: (note, flag) =>
             resolveNoShowAction({ suborderId, verdict: "rejected", note, sellerFailure: flag }),
@@ -165,12 +165,12 @@ export function CancelOrder({ suborderId }: { suborderId: string }) {
   return (
     <NoteForm
       id={suborderId}
-      prompt="Close this order without fault? Add a reason."
+      prompt="Close this order. What happened?"
       placeholder="e.g. Student and shop agreed it can't be delivered"
-      flagLabel="Caused by the shop (record a seller failure)"
+      flagLabel="The shop caused this (counts against the shop)"
       choices={[
         {
-          label: "Cancel (no fault)",
+          label: "Close order (no penalty for the student)",
           tone: "danger",
           run: (reason, flag) => adminCancelAction({ suborderId, reason, sellerFailure: flag }),
         },

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DECISION_HELP,
+  DECISION_LABELS,
+  SETTING_GROUPS,
   decisionText,
+  fallbackText,
   groupSellerRuns,
+  minimumGap,
   historySummary,
   newestFirst,
   moveBlockedText,
@@ -359,6 +364,34 @@ describe("History summary", () => {
     ).toBe("Not decided — the admin resolves it");
     expect(historySummary({ status: "moved", suborders: [order("cancelled")] }).outcome).toBe(
       "Moved",
+    );
+  });
+});
+
+describe("dashboard wording (25 Dec update)", () => {
+  it("states how far a delivery is from its minimum", () => {
+    expect(minimumGap(87_000, 100_000)).toEqual({ reached: false, gapPaise: 13_000 });
+    expect(minimumGap(110_100, 100_000)).toEqual({ reached: true, gapPaise: 0 });
+    expect(minimumGap(100_000, 100_000)).toEqual({ reached: true, gapPaise: 0 });
+  });
+
+  it("puts the student's choice in plain words", () => {
+    expect(fallbackText("move")).toBe("If the minimum isn’t reached: move to your next delivery");
+    expect(fallbackText("cancel")).toBe("If the minimum isn’t reached: cancel");
+  });
+
+  it("explains every decision button", () => {
+    for (const d of Object.keys(DECISION_LABELS)) {
+      expect(DECISION_HELP[d as keyof typeof DECISION_HELP]).toMatch(/\.$/);
+    }
+  });
+
+  it("shows every market setting under exactly one heading", () => {
+    for (const f of MARKET_SETTING_FIELDS) {
+      expect(SETTING_GROUPS).toContain(f.group);
+    }
+    expect(SETTING_GROUPS.every((g) => MARKET_SETTING_FIELDS.some((f) => f.group === g))).toBe(
+      true,
     );
   });
 });

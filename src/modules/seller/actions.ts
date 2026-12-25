@@ -276,11 +276,15 @@ function duplicateMessage(code: string | undefined) {
     : "Could not save the item. Try again.";
 }
 
-export async function setShopOpenAction(open: boolean): Promise<void> {
+export async function setShopOpenAction(
+  open: boolean,
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const { supabase, seller } = await currentSeller();
-  if (!seller) return;
-  await supabase.from("sellers").update({ is_open: open }).eq("id", seller.id);
+  if (!seller) return { ok: false, message: "Your account isn’t linked to a shop." };
+  const { error } = await supabase.from("sellers").update({ is_open: open }).eq("id", seller.id);
+  if (error) return { ok: false, message: "Couldn’t save. Check your connection and try again." };
   revalidatePath("/seller", "layout");
   revalidatePath("/mart", "layout");
   revalidatePath("/food", "layout");
+  return { ok: true };
 }

@@ -23,7 +23,18 @@ export default async function AdminSellersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Sellers</h1>
+      <div>
+        <h1 className="text-2xl font-bold">Shops and owners</h1>
+        <p className="text-sm text-muted">
+          Every shop, who runs it, and invitations for new shop owners or admins.
+        </p>
+      </div>
+      {sellers.some((s) => s.status === "active" && s.members.length === 0) ? (
+        <p role="note" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm">
+          Shops marked <strong>No owner account</strong> can&rsquo;t decide their own deliveries;
+          you decide them under Today → Needs action. Invite each owner below.
+        </p>
+      ) : null}
 
       <section aria-labelledby="shops-heading" className="space-y-2">
         <h2 id="shops-heading" className="font-bold">
@@ -54,7 +65,11 @@ export default async function AdminSellersPage() {
                       {s.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted">{s.members.join(", ") || "Not invited"}</td>
+                  <td className="px-4 py-3 text-muted">
+                    {s.members.join(", ") || (
+                      <span className="font-semibold text-amber-700">No owner account</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right">{s.productCount}</td>
                 </tr>
               ))}

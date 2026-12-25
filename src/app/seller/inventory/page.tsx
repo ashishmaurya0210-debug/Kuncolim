@@ -30,7 +30,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/seller
 
   return (
     <div className="space-y-4">
-      <h1 className="sr-only">Inventory</h1>
+      <h1 className="sr-only">Your items</h1>
       {saved ? (
         <p role="status" className="rounded-xl bg-action-soft px-4 py-3 text-sm">
           Saved <strong>{saved}</strong>.
@@ -119,7 +119,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/seller
                 </p>
                 {r.stockMode === "tracked" ? (
                   <p className="text-xs text-muted">
-                    Free {r.free} · Reserved {r.reserved} · Approved {r.approved}
+                    {r.free} available · {r.reserved + r.approved} in orders
                   </p>
                 ) : null}
               </div>
@@ -132,7 +132,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/seller
                     minimum={r.reserved + r.approved}
                   />
                 ) : (
-                  <span className="text-xs text-muted">Not counted</span>
+                  <span />
                 )}
                 <AvailabilityToggle
                   productId={r.productId}

@@ -47,7 +47,8 @@ export default async function SellerPickupPage({ searchParams }: PageProps<"/sel
     runs.find((r) => r.id === sp.run) ?? runs.find((r) => r.status === "confirmed") ?? runs[0]!;
   const point = run.dropPoints.find((p) => p.id === sp.point) ?? run.dropPoints[0];
   const windowOver = now.getTime() >= run.deliveryEndAt.getTime();
-  const here = run.suborders.filter((s) => s.dropPointName === point?.name);
+  // By id, not name: a renamed or switched-off point keeps its orders.
+  const here = run.suborders.filter((s) => s.dropPointId === point?.id);
   const waiting = here.filter((s) => OPEN.has(s.status));
   const done = here.filter((s) => !OPEN.has(s.status));
 

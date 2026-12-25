@@ -5,7 +5,7 @@ import { OrderList, RunList } from "@/components/schedule/run-list";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
-import { decisionChoices, groupSellerRuns } from "@/modules/fulfilment/logic";
+import { decisionChoices, groupSellerRuns, minimumGap } from "@/modules/fulfilment/logic";
 import { getSellerRequests, type SellerRequestView } from "@/modules/fulfilment/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { closeDueRuns } from "@/modules/orders/queries";
@@ -13,6 +13,8 @@ import { dayLabel, formatClock, formatWindow, localDate } from "@/modules/runs/l
 import { getSellerRuns } from "@/modules/schedules/queries";
 import { getMySeller } from "@/modules/seller/queries";
 import { DecisionPanel } from "@/components/fulfilment/decision-panel";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
+import { HowItWorks } from "./how-it-works";
 import { OrdersTabs } from "./orders-tabs";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -52,11 +54,9 @@ export default async function SellerOrdersPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold">Orders</h1>
-        <p className="text-sm text-muted">
-          After each order-by time, decide the delivery. Then open its packing list. Students show
-          their order code and private PIN at pickup.
-        </p>
       </div>
+      <RefreshOnReturn />
+      <HowItWorks />
 
       <OrdersTabs active="current" />
 
@@ -73,9 +73,15 @@ export default async function SellerOrdersPage() {
 
       {toDecide.length ? (
         <section aria-labelledby="decide" className="space-y-3">
-          <h2 id="decide" className="font-bold">
-            Decide {toDecide.length === 1 ? "this delivery" : `these ${toDecide.length} deliveries`}
-          </h2>
+          <div>
+            <h2 id="decide" className="font-bold">
+              Decide{" "}
+              {toDecide.length === 1 ? "this delivery" : `these ${toDecide.length} deliveries`}
+            </h2>
+            <p className="text-sm text-muted">
+              Ordering has closed. Your choice tells the students what happens next.
+            </p>
+          </div>
           {toDecide.map((r) => {
             const total = r.totalAtCutoffPaise ?? r.confirmedPaise;
             const open = r.suborders.filter((s) => OPEN.has(s.status));
@@ -101,12 +107,23 @@ export default async function SellerOrdersPage() {
                 </div>
                 <p className="text-sm">
                   {open.length} order{open.length === 1 ? "" : "s"} · {formatPaise(total)} of your{" "}
-                  {formatPaise(r.minimumPaise)} minimum.{" "}
+                  {formatPaise(r.minimumPaise)} minimum
+                  {minimumGap(total, r.minimumPaise).reached ? (
+                    " — minimum reached."
+                  ) : (
+                    <>
+                      {" — "}
+                      <strong>
+                        {formatPaise(minimumGap(total, r.minimumPaise).gapPaise)} short
+                      </strong>
+                      .
+                    </>
+                  )}{" "}
                   {r.mustGo
-                    ? "This delivery must go ahead: it has orders you moved here earlier."
-                    : total >= r.minimumPaise
-                      ? "Minimum reached."
-                      : "Below the minimum: choose Deliver anyway or Move."}
+                    ? "It must go ahead: it has orders you moved here earlier."
+                    : minimumGap(total, r.minimumPaise).reached
+                      ? ""
+                      : "Choose Deliver anyway or Move."}
                 </p>
                 <DecisionPanel
                   runId={r.id}
@@ -132,9 +149,14 @@ export default async function SellerOrdersPage() {
       ) : null}
 
       <section aria-labelledby="runs" className="space-y-3">
-        <h2 id="runs" className="font-bold">
-          Deliveries
-        </h2>
+        <div>
+          <h2 id="runs" className="font-bold">
+            Deliveries
+          </h2>
+          <p className="text-sm text-muted">
+            Each delivery collects orders until its order-by time. Newest orders are at the top.
+          </p>
+        </div>
         {upcoming.length ? (
           <RunList runs={upcoming} timeZone={tz} showOrders linkPrefix="/seller/orders/" />
         ) : (
@@ -157,9 +179,15 @@ export default async function SellerOrdersPage() {
 
       {requests.length ? (
         <section aria-labelledby="requests" className="space-y-2">
-          <h2 id="requests" className="font-bold">
-            Your requests
-          </h2>
+          <div>
+            <h2 id="requests" className="font-bold">
+              Your requests
+            </h2>
+            <p className="text-sm text-muted">
+              What you asked the Kuncolim team (cancel an order or a delivery, or an item you
+              can&rsquo;t supply) and their answers.
+            </p>
+          </div>
           <ul className="divide-y divide-line rounded-2xl border border-line bg-white text-sm">
             {requests.map((q) => (
               <li key={q.id} className="space-y-1 px-4 py-3">

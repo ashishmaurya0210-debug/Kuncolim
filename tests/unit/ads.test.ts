@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AD_LINK_PATTERN, adSchema } from "@/modules/ads/schemas";
+import { adStatus } from "@/modules/ads/logic";
 
 const base = {
   placement: "mart",
@@ -52,5 +53,18 @@ describe("adSchema", () => {
 
   it("refuses an off-site link", () => {
     expect(adSchema.safeParse({ ...base, linkPath: "https://evil.example" }).success).toBe(false);
+  });
+});
+
+describe("ad status for admins", () => {
+  const now = new Date("2026-12-25T10:00:00Z");
+  it("is Off whenever the switch is off", () => {
+    expect(adStatus(false, null, null, now)).toBe("Off");
+  });
+  it("is Scheduled before its start, Live inside its dates, Ended after", () => {
+    expect(adStatus(true, "2026-12-26T00:00:00Z", null, now)).toBe("Scheduled");
+    expect(adStatus(true, "2026-12-24T00:00:00Z", "2026-12-26T00:00:00Z", now)).toBe("Live");
+    expect(adStatus(true, null, null, now)).toBe("Live");
+    expect(adStatus(true, null, "2026-12-25T09:59:59Z", now)).toBe("Ended");
   });
 });

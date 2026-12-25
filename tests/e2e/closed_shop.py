@@ -49,11 +49,12 @@ def empty_cart(page):
 
 
 def shop_switch(seller, state):
-    return seller.get_by_role("switch", name=f"Shop {state}")
+    """The "Taking orders" switch in the given state ("open" = on)."""
+    return seller.get_by_role("switch", name="Taking orders", checked=(state == "open"))
 
 
 def set_shop(seller, open_):
-    """Flips the seller's Shop open switch and checks the change was saved (after a reload)."""
+    """Flips the seller's Taking orders switch and checks the change was saved (after a reload)."""
     want, other = ("open", "closed") if open_ else ("closed", "open")
     goto(seller, f"{BASE}/seller/orders")
     if shop_switch(seller, other).count():

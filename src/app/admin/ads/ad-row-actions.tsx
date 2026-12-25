@@ -2,15 +2,20 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { deleteAdAction, setAdActiveAction } from "@/modules/ads/actions";
+import { adStatus } from "@/modules/ads/logic";
 
 export function AdRowActions({
   id,
   title,
   active,
+  startsAt,
+  endsAt,
 }: {
   id: string;
   title: string;
   active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
 }) {
   const [pending, start] = useTransition();
   const [on, setOn] = useOptimistic(active);
@@ -41,7 +46,8 @@ export function AdRowActions({
           aria-hidden="true"
           className={"size-2.5 rounded-full " + (on ? "bg-action" : "bg-[#9ca3af]")}
         />
-        {on ? "Showing" : "Off"}
+        {/* The switch is on/off; the label also respects the ad's dates. */}
+        {adStatus(on, startsAt, endsAt, new Date())}
       </button>
       <button
         type="button"

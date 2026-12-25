@@ -11,10 +11,23 @@ export const metadata: Metadata = { title: "Pilot numbers" };
 
 type Item = [label: string, value: number | string];
 
+/** What each group tells you, in one line. */
+const WHY: Record<string, string> = {
+  Orders: "Are students ordering, and do they collect what they ordered?",
+  Cancellations: "How often orders are cancelled, and at which stage.",
+  "Rescheduling and moves": "How often orders change delivery — by students or by shops.",
+  "No-shows": "Students not collecting, as reported by shops and checked by you.",
+  "Deliveries and shop burden":
+    "How often deliveries reach their minimum, and how much shops must decide.",
+};
+
 function Group({ title, items }: { title: string; items: Item[] }) {
   return (
     <section aria-label={title} className="rounded-2xl border border-line bg-white">
-      <h2 className="border-b border-line px-4 py-3 font-bold">{title}</h2>
+      <div className="border-b border-line px-4 py-3">
+        <h2 className="font-bold">{title}</h2>
+        {WHY[title] ? <p className="text-sm text-muted">{WHY[title]}</p> : null}
+      </div>
       <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
         {items.map(([label, value]) => (
           <div
@@ -48,13 +61,14 @@ export default async function PilotMetricsPage() {
       <div>
         <h1 className="text-2xl font-bold">Pilot numbers</h1>
         <p className="text-sm text-muted">
-          Real students only (test accounts excluded). Updated {formatClock(m.generatedAt, tz)}.
+          How the pilot is going. Real students only (test accounts left out). Updated{" "}
+          {formatClock(m.generatedAt, tz)}.
         </p>
       </div>
       <Group
         title="Orders"
         items={[
-          ["Shop parts ordered", o.suborders ?? 0],
+          ["Orders (one per shop)", o.suborders ?? 0],
           ["Students", o.students ?? 0],
           ["Collected", `${o.collected ?? 0} (${pct(o.collected ?? 0, o.suborders ?? 0)})`],
           ["Collected in the original slot", o.collected_original_slot ?? 0],

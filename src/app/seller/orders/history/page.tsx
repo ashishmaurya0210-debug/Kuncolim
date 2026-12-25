@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { OrderList } from "@/components/schedule/run-list";
+import { OrderList, pointNames } from "@/components/schedule/run-list";
 import { formatPaise } from "@/lib/money";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { requireViewer } from "@/modules/auth/session";
@@ -98,7 +98,7 @@ export default async function SellerOrderHistoryPage({
                             {summary.outcome}
                           </span>
                         </div>
-                        <p className="text-sm text-muted">{r.dropPointNames.join(", ")}</p>
+                        <p className="text-sm text-muted">{pointNames(r.dropPointNames)}</p>
                         <p className="text-sm">
                           {summary.counts}
                           {summary.cashPaise

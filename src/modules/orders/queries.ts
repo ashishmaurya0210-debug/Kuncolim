@@ -24,6 +24,7 @@ export type SuborderView = {
   status: SuborderStatus;
   fallback: "move" | "cancel";
   seller: { id: string; name: string; illustration: string | null };
+  dropPointId: string | null;
   dropPointName: string;
   cutoffAt: Date;
   deliveryStartAt: Date;
@@ -69,7 +70,7 @@ export type OrderView = {
 };
 
 export const SUBORDER_COLUMNS =
-  "id, code, status, created_at, fallback, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, cancel_kind, cancel_reason, free_cancel_until, run_id, rescheduled_at, seller_moved_at, seller_moved_into_run_id, changed_by_shop_at, ready_at, collected_at, no_show_reported_at, no_show_verdict, sellers(id, name, illustration), drop_points(name), delivery_runs(status, cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
+  "id, code, status, created_at, fallback, drop_point_id, gross_paise, discount_paise, net_paise, advance_paise, cod_paise, cancelled_at, cancel_kind, cancel_reason, free_cancel_until, run_id, rescheduled_at, seller_moved_at, seller_moved_into_run_id, changed_by_shop_at, ready_at, collected_at, no_show_reported_at, no_show_verdict, sellers(id, name, illustration), drop_points(name), delivery_runs(status, cutoff_at, delivery_start_at, delivery_end_at), order_items(id, name, pack_size, options, quantity, unit_price_paise, line_total_paise, status)";
 
 const date = (v: unknown) => (v ? new Date(v as string) : null);
 
@@ -94,6 +95,7 @@ export function toSuborder(s: Row): SuborderView {
       name: seller.name as string,
       illustration: (seller.illustration as string) ?? null,
     },
+    dropPointId: (s.drop_point_id as string) ?? null,
     dropPointName: (one(s.drop_points)?.name as string) ?? "",
     cutoffAt: new Date(run.cutoff_at as string),
     deliveryStartAt: new Date(run.delivery_start_at as string),

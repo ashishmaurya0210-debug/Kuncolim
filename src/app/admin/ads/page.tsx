@@ -68,7 +68,13 @@ export default async function AdminAdsPage() {
                     {schedule(a.startsAt, a.endsAt)}
                     {a.linkPath ? ` · opens ${a.linkPath}` : ""}
                   </p>
-                  <AdRowActions id={a.id} title={a.title} active={a.active} />
+                  <AdRowActions
+                    id={a.id}
+                    title={a.title}
+                    active={a.active}
+                    startsAt={a.startsAt}
+                    endsAt={a.endsAt}
+                  />
                 </div>
               </li>
             ))}
