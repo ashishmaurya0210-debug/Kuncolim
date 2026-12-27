@@ -1,5 +1,5 @@
 import { DEFAULT_TIMEZONE } from "@/lib/time";
-import type { OpenRun, RunSummary } from "./types";
+import type { DeliverySlot, OpenRun, RunSummary } from "./types";
 
 type Parts = { hour: number; minute: number; pm: boolean };
 
@@ -45,7 +45,6 @@ export function localDate(date: Date, timeZone: string = DEFAULT_TIMEZONE): stri
   }).format(date);
 }
 
-/** "" for today, "Tomorrow", or "Fri 25 Dec", relative to `now`. */
 /** A calendar date ("YYYY-MM-DD") moved by whole days. */
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
@@ -53,6 +52,7 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** "" for today, "Tomorrow", or "Fri, 25 Dec", relative to `now`. */
 export function dayLabel(date: Date, now: Date, timeZone: string = DEFAULT_TIMEZONE): string {
   const d = localDate(date, timeZone);
   if (d === localDate(now, timeZone)) return "";
@@ -115,4 +115,36 @@ export function toRunSummary(
     totalPaise: run.confirmedPaise,
     minimumPaise: run.minimumPaise,
   };
+}
+
+/**
+ * The deliveries the Mart delivery card lists: open runs (order-by still ahead) that serve the
+ * shopper's pickup point, soonest order-by first, at most `limit`. With no pickup point chosen,
+ * every open run is listed.
+ */
+export function deliverySlots(
+  runs: readonly OpenRun[],
+  dropPointId: string | null,
+  now: Date,
+  timeZone: string = DEFAULT_TIMEZONE,
+  limit = 4,
+): DeliverySlot[] {
+  return runs
+    .filter((r) => r.cutoffAt.getTime() > now.getTime())
+    .filter((r) => !dropPointId || r.dropPointIds.includes(dropPointId))
+    .sort((a, b) => a.cutoffAt.getTime() - b.cutoffAt.getTime())
+    .slice(0, limit)
+    .map((r) => {
+      const deliveryDay = dayLabel(r.deliveryStartAt, now, timeZone);
+      const cutoffDay = dayLabel(r.cutoffAt, now, timeZone);
+      const by = formatClock(r.cutoffAt, timeZone);
+      return {
+        id: r.id,
+        dayLabel: deliveryDay || "Today",
+        windowLabel: formatWindow(r.deliveryStartAt, r.deliveryEndAt, timeZone),
+        orderByLabel: cutoffDay === deliveryDay ? by : withDay(cutoffDay || "today", by),
+        totalPaise: r.confirmedPaise,
+        minimumPaise: r.minimumPaise,
+      };
+    });
 }

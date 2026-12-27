@@ -8,6 +8,19 @@ export type RunSummary = {
   minimumPaise: number;
 };
 
+/** One delivery a student can still order for, as the Mart delivery card lists it. */
+export type DeliverySlot = {
+  id: string;
+  /** "Today", "Tomorrow" or "Tue, 29 Dec" (Asia/Kolkata) */
+  dayLabel: string;
+  /** e.g. "5–6 PM" */
+  windowLabel: string;
+  /** e.g. "3 PM"; "today 10 PM" when ordering closes on another day than the delivery */
+  orderByLabel: string;
+  totalPaise: number;
+  minimumPaise: number;
+};
+
 /** A delivery run that is still taking orders. */
 export type OpenRun = {
   id: string;
