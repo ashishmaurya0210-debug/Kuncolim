@@ -128,14 +128,14 @@ with sync_playwright() as p:
           any("Hostel Gate 1" in o for o in options) and any("Hostel Gate 2" in o for o in options))
     page.get_by_role("option").filter(has_text="Hostel Gate 2").get_by_role("button").click()
     check("Header shows the new gate at once", "Hostel Gate 2" in page.locator("header").inner_text())
-    run_card = page.locator("section[aria-label$='delivery']")
+    run_card = page.locator("section[aria-label$='delivery times']")
     expect(run_card).to_contain_text("Hostel Gate 2", timeout=15000)
     page.reload()
     check("Pickup choice is remembered after reload",
           "Hostel Gate 2" in page.locator("header").inner_text() and "Hostel Gate 2" in run_card.inner_text())
     page.get_by_role("button", name=re.compile("Pickup point")).click()
     page.get_by_role("option").filter(has_text="Hostel Gate 1").get_by_role("button").click()
-    expect(page.locator("section[aria-label$='delivery']")).to_contain_text("Hostel Gate 1", timeout=15000)
+    expect(page.locator("section[aria-label$='delivery times']")).to_contain_text("Hostel Gate 1", timeout=15000)
     ctx.close()
 
     # ── Ads: admin adds one; students see it on laptops only ──

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { GridIcon } from "@/components/icons";
 import { ProductCard } from "@/components/shop/product-card";
-import { ShopRunCard } from "@/components/shop/shop-run-card";
+import { DeliveryTimesCard } from "@/components/shop/delivery-times-card";
+import { MinimumCard } from "@/components/shop/minimum-card";
 import { SortSelect } from "@/components/shop/sort-select";
 import { SponsoredAd } from "@/components/shop/sponsored-ad";
 import { getLiveAd } from "@/modules/ads/queries";
@@ -16,7 +17,8 @@ import {
 } from "@/modules/catalogue/queries";
 import { SORT_KEYS, SORT_LABELS } from "@/modules/catalogue/types";
 import { getDropPoints, getSelectedDropPoint } from "@/modules/pickup/queries";
-import { getRunSummaries } from "@/modules/runs/queries";
+import { deliverySlots } from "@/modules/runs/logic";
+import { getOpenRuns } from "@/modules/runs/queries";
 import { getCurrentMarket } from "@/modules/markets/queries";
 import { getShopContext } from "@/modules/shop/context";
 
@@ -74,21 +76,23 @@ export default async function DepartmentPage({
   const sort = parseSort(sp.sort);
   const seller = department.seller;
 
-  // Round 2: the shop's items and delivery card (the shopper data from round 1 is usually ready).
+  // Round 2: the shop's items and deliveries (the shopper data from round 1 is usually ready).
   const [{ cart, saved }, [categories, products, runs]] = await Promise.all([
     shopP,
     seller
       ? Promise.all([
           getSellerCategories(seller.id),
           getSellerProducts(seller.id),
-          getRunSummaries(market.id, [seller.id], dropPoint?.id ?? null, market.timezone),
+          getOpenRuns(market.id, [seller.id]),
         ])
-      : Promise.resolve([[], [], new Map()] as [
+      : Promise.resolve([[], [], []] as [
           Awaited<ReturnType<typeof getSellerCategories>>,
           Awaited<ReturnType<typeof getSellerProducts>>,
-          Awaited<ReturnType<typeof getRunSummaries>>,
+          Awaited<ReturnType<typeof getOpenRuns>>,
         ]),
   ]);
+  // Up to four deliveries to the shopper's pickup point; the first one is the next delivery.
+  const slots = deliverySlots(runs, dropPoint?.id ?? null, new Date(), market.timezone);
 
   const activeCategory = categories.find((c) => c.slug === cat);
   let visible = products;
@@ -171,19 +175,19 @@ export default async function DepartmentPage({
       ) : (
         <div className="flex gap-6">
           <div className="min-w-0 flex-1 space-y-4 md:space-y-6">
-            <ShopRunCard
-              sellerName={seller.name}
-              isOpen={seller.isOpen}
-              dropPointName={dropPoint?.name ?? null}
-              imageUrl={seller.imageUrl}
-              run={runs.get(seller.id) ?? null}
-            />
+            {slots[0] ? (
+              <MinimumCard sellerName={seller.name} isOpen={seller.isOpen} slot={slots[0]} />
+            ) : null}
 
-            <div className="flex gap-2 md:gap-6">
+            {/*
+              Phones: category rail | items, then the delivery times card across the width.
+              Laptops: categories card with the delivery times card under it | items.
+            */}
+            <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 gap-y-4 md:gap-x-6 md:gap-y-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
               {/* Categories: rail on phones, card on laptops */}
               <nav
                 aria-label="Categories"
-                className="w-[72px] shrink-0 lg:w-[230px] lg:self-start lg:rounded-2xl lg:border lg:border-line lg:p-3"
+                className="col-start-1 row-start-1 lg:self-start lg:rounded-2xl lg:border lg:border-line lg:p-3"
               >
                 <h2 className="hidden px-3 pb-3 pt-2 text-lg font-bold lg:block">Categories</h2>
                 <ul className="sticky top-32 space-y-1 lg:static lg:space-y-1.5">
@@ -217,7 +221,7 @@ export default async function DepartmentPage({
 
               <section
                 aria-labelledby="grid-heading"
-                className="min-w-0 flex-1 space-y-3 md:space-y-5"
+                className="col-start-2 row-start-1 min-w-0 space-y-3 md:space-y-5 lg:row-span-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h1 id="grid-heading" className="text-lg font-bold md:text-[28px]">
@@ -250,6 +254,15 @@ export default async function DepartmentPage({
                   </ul>
                 )}
               </section>
+
+              <DeliveryTimesCard
+                sellerName={seller.name}
+                isOpen={seller.isOpen}
+                dropPointName={dropPoint?.name ?? null}
+                imageUrl={seller.imageUrl}
+                slots={slots}
+                className="col-span-2 row-start-2 lg:col-span-1 lg:col-start-1"
+              />
             </div>
           </div>
 

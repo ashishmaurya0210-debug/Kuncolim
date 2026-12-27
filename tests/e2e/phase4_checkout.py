@@ -85,10 +85,10 @@ def add(page, path, product, times=1):
 
 
 def run_total(page, dept="groceries"):
-    """₹ total on the shop's run card, in rupees."""
+    """₹ total of the shop's next delivery (the slim card above the categories), in rupees."""
     page.goto(f"{BASE}/mart/{dept}")
     settled(page)
-    text = page.locator("section[aria-label$='delivery']").inner_text()
+    text = page.locator("section[aria-label$='next delivery']").inner_text()
     m = re.search(r"₹([\d,]+(?:\.\d+)?)\s*/\s*₹([\d,]+)", text)
     return float(m.group(1).replace(",", "")) if m else None
 
@@ -162,9 +162,11 @@ with sync_playwright() as p:
     # ── Live run card ──
     s1.goto(f"{BASE}/mart/groceries")
     settled(s1)
-    card = s1.locator("section[aria-label$='delivery']")
-    check("Run card shows a real next drop", "Next drop ·" in card.inner_text())
-    check("Run card shows order-by time", "Order by" in card.inner_text())
+    card = s1.locator("section[aria-label$='next delivery']")
+    check("Slim card shows the next delivery's time", re.search(r"\d[–-]\d.*[AP]M", card.inner_text()))
+    check("Slim card shows order-by time", "Order by" in card.inner_text())
+    times = s1.locator("section[aria-label$='delivery times']")
+    check("Delivery times card marks the next delivery", "Next" in times.locator("li").first.inner_text())
     s1.screenshot(path=f"{SHOTS}/p4-mart-runcard-phone.png")
     s1.goto(f"{BASE}/food")
     settled(s1)
